@@ -54,8 +54,7 @@ func (e *Engine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	localPort := ParseLocalPort(r)
 	// 单端口模式（AdminPort == RelayPort）：管理路由与业务路由走同一个端口，不再互相禁止
 	singlePort := e.AdminPort > 0 && e.AdminPort == e.RelayPort
-	if r.URL.Path == "/" && e.AdminH != nil && e.AdminPort > 0
-		&& (localPort == e.AdminPort || singlePort) {
+	if r.URL.Path == "/" && e.AdminH != nil && e.AdminPort > 0 && (localPort == e.AdminPort || singlePort) {
 		e.AdminH.ServeHTTP(w, r)
 		return
 	}
