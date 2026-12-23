@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8" /><title>Media Relay 状态</title></head>
+<body style="font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:24px">
+  <h2>Media Relay 公开运行状态</h2>
+  <pre id="out">加载中...</pre>
+  <script>
+    fetch('/status-api').then(r=>r.json()).then(d=>{ out.textContent = JSON.stringify(d, null, 2); });
+  </script>
+</body>
+</html>
