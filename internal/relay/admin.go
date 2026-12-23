@@ -1033,6 +1033,7 @@ func (a *AdminHandler) handleAPI(w http.ResponseWriter, r *http.Request) {
 				"pendingMatchMode":  db.PendingMatchMode,
 				"pendingWindowMin":  db.PendingWindowMin,
 				"authCode":          db.AuthCode,
+				"relayApiKey":       db.RelayAPIKey,
 				"cacheOn":           db.CacheOn,
 				"deviceIdPolicy":    "strong_only",
 				"harmonyDevices":    harmonyDevs,
