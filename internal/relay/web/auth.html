@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8" /><title>设备自助授权</title></head>
+<body style="font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:24px">
+  <h2>设备自助授权</h2>
+  <input id="devId" placeholder="设备ID" /> <input id="code" placeholder="授权码" />
+  <button onclick="go()">提交授权</button>
+  <script>
+    async function go(){
+      const r = await fetch('/relay-api/auth-device',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:devId.value,code:code.value})});
+      const d = await r.json(); alert(d.ok?'授权成功':d.error);
+    }
+  </script>
+</body>
+</html>
