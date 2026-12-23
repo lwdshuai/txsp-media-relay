@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>设备自助授权中心</title>
+  <link rel="stylesheet" href="/assets/nuxt-ui.css" />
+  <style>
+    .shell { max-width: 860px; margin: 0 auto; padding: 18px 14px 56px; }
+    .nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+    .login-shell { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 18px; }
+    .login-card { width: 100%; max-width: 396px; }
+    .hero {
+      padding: 18px 20px; margin-bottom: 16px;
+      background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: 14px;
+      box-shadow: var(--ui-shadow-xs);
+    }
+    .hero-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .quota-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+    .q-card { border: 1px solid var(--ui-border); border-radius: 11px; padding: 12px 14px; background: var(--ui-bg); }
+    .q-bar { height: 5px; border-radius: 99px; background: var(--ui-border); overflow: hidden; margin-top: 8px; }
+    .q-bar-fill { height: 100%; background: var(--ui-primary); border-radius: 99px; transition: width 0.25s ease; }
+    .dev-list { display: flex; flex-direction: column; gap: 10px; }
+    .dev-item {
+      border: 1px solid var(--ui-border); border-radius: 12px; padding: 14px 16px;
+      background: var(--ui-bg);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .dev-item.pending { border-color: var(--ui-primary-border); background: var(--ui-surface); }
+    .spin { animation: spin 0.9s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+<div id="app" v-cloak>
+  <!-- Toasts -->
+  <div class="u-toasts">
+    <div v-for="t in toasts" :key="t.id" class="u-toast" :class="{ err: t.err }">
+      <svg v-if="!t.err" class="u-ico u-ico-sm" style="color:var(--ui-primary)" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+      <svg v-else class="u-ico u-ico-sm" style="color:#ef4444" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg>
+      <span>{{ t.msg }}</span>
+    </div>
+  </div>
+
+  <!-- 登录页 -->
+  <div v-if="!authed" class="login-shell">
+    <div class="u-card login-card">
+      <div class="u-card-body" style="padding:28px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+          <div class="u-brand"><span class="u-brand-dot">M</span>自助授权中心</div>
+          <button class="u-btn u-btn-ghost u-btn-icon" @click="toggleDark">
+            <svg v-if="dark" class="u-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg>
+            <svg v-else class="u-ico" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
+        </div>
+        <h1 class="u-title" style="font-size:19px">用户登录</h1>
+        <p class="u-desc" style="margin-bottom:20px">登录后仅展示您自己当前网络下的待授权设备</p>
+        <div style="margin-bottom:12px">
+          <label class="u-label">用户名</label>
+          <input class="u-input" v-model="loginForm.username" autocomplete="username" placeholder="管理员分配的用户名" />
+        </div>
+        <div style="margin-bottom:16px">
+          <label class="u-label">密码</label>
+          <input class="u-input" type="password" v-model="loginForm.password" autocomplete="current-password" @keyup.enter="doLogin" placeholder="请输入密码" />
+        </div>
+        <button class="u-btn u-btn-primary" style="width:100%;padding:9px" :disabled="loggingIn" @click="doLogin">
+          {{ loggingIn ? '正在登录...' : '登录' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 主界面 -->
+  <div v-else class="shell">
+    <header class="nav">
+      <div class="u-brand"><span class="u-brand-dot">M</span>自助授权中心</div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <button class="u-btn u-btn-outline u-btn-sm" @click="openPwdModal">改密码</button>
+        <button class="u-btn u-btn-outline u-btn-icon" @click="toggleDark" :title="dark ? '浅色' : '深色'">
+          <svg v-if="dark" class="u-ico u-ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
+          <svg v-else class="u-ico u-ico-sm" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+        <button class="u-btn u-btn-danger u-btn-sm" @click="doLogout">退出</button>
+      </div>
+    </header>
+
+    <!-- 欢迎与 3 步引导 -->
+    <section class="hero">
+      <div class="hero-top">
+        <div>
+          <h1 class="u-title" style="font-size:18px">你好，{{ me.user.username }}</h1>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:7px">
+            <span class="u-badge u-badge-emerald"><span class="u-dot"></span>{{ me.user.expiresAt > 0 ? '到期: ' + fmtDate(me.user.expiresAt) : '有效期: 永久' }}</span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:9px">
+          <span style="font-size:12px;color:var(--ui-text-muted)">自动扫描</span>
+          <button type="button" class="u-switch" :class="{ on: autoPoll }" @click="toggleAutoPoll"><span class="u-switch-thumb"></span></button>
+          <button class="u-btn u-btn-primary u-btn-sm" :disabled="loading" @click="loadMe(true)">
+            <svg class="u-ico u-ico-sm" :class="{ spin: loading }" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+            扫描设备
+          </button>
+        </div>
+      </div>
+      <div class="u-steps">
+        <div class="u-step"><span class="u-step-num">1</span><span>在电视或手机 App 中打开任意 VIP 视频触发授权</span></div>
+        <div class="u-step"><span class="u-step-num">2</span><span>确保电视与本手机连同一 Wi-Fi / 热点，在下方点绑定</span></div>
+        <div class="u-step"><span class="u-step-num">3</span><span>切回 App 重新点播，即可直接解锁完整 VIP</span></div>
+      </div>
+    </section>
+
+    <!-- 我的开通名额 -->
+    <section class="u-card" style="margin-bottom:16px">
+      <div class="u-card-head">
+        <div><h2 class="u-title">我的平台名额</h2><p class="u-desc">仅展示管理员为您开通的平台与端别</p></div>
+      </div>
+      <div class="u-card-body">
+        <div v-if="me.quotaSummary.length === 0" class="u-empty">管理员暂未为您开通任何平台名额</div>
+        <div v-else class="quota-grid">
+          <div v-for="q in me.quotaSummary" :key="q.key" class="q-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+              <strong style="font-size:13.5px">{{ q.platformName }}</strong>
+              <div style="display:flex;align-items:center;gap:4px">
+                <span v-if="q.disabled" class="u-badge u-badge-rose">已停用</span>
+                <span class="u-badge" :class="q.clientType === 'tv' ? 'u-badge-sky' : 'u-badge-amber'">{{ (q.clientType || 'app').toUpperCase() }}</span>
+              </div>
+            </div>
+            <div style="margin-top:8px;display:flex;align-items:baseline;justify-content:space-between">
+              <span v-if="q.limit === -1" style="font-size:17px;font-weight:700;color:#8b5cf6">{{ q.used }} <small style="font-size:12px;font-weight:500">/ ∞ 无限</small></span>
+              <span v-else style="font-size:17px;font-weight:700">{{ q.used }} <small style="font-size:12px;color:var(--ui-text-muted);font-weight:500">/ {{ q.limit }} 台</small></span>
+              <span v-if="q.limit > 0 && q.used >= q.limit" class="u-badge u-badge-amber">已满</span>
+            </div>
+            <div v-if="q.limit > 0" class="q-bar">
+              <div class="q-bar-fill" :style="{ width: Math.min(100, (q.used / q.limit) * 100) + '%' }"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 当前网络待授权设备 -->
+    <section class="u-card" style="margin-bottom:16px">
+      <div class="u-card-head">
+        <div>
+          <h2 class="u-title">当前网络待授权设备</h2>
+          <p class="u-desc">仅显示当前同一网络下最近 {{ me.windowMin }} 分钟内活跃的新设备</p>
+        </div>
+        <span class="u-badge" :class="me.pendingDevices.length > 0 ? 'u-badge-emerald' : ''">{{ me.pendingDevices.length }} 台待确认</span>
+      </div>
+      <div class="u-card-body">
+        <div v-if="me.pendingDevices.length === 0" class="u-empty">
+          暂未发现待授权设备。请先在电视或本机 App 中点开一个 VIP 视频，页面会自动扫描。
+        </div>
+        <div v-else class="dev-list">
+          <div v-for="d in me.pendingDevices" :key="d.id" class="dev-item pending">
+            <div style="flex:1 1 260px;min-width:0">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <strong style="font-size:14.5px">{{ d.platformName }}</strong>
+                <span class="u-badge" :class="d.clientType === 'tv' ? 'u-badge-sky' : 'u-badge-amber'">{{ (d.clientType || 'app').toUpperCase() }} 端</span>
+                <span v-if="d.osType" class="u-badge" :class="osBadgeClass(d.osType)">{{ d.osType }}<template v-if="d.model"> · {{ d.model }}</template></span>
+                <span class="u-badge">{{ fmtAgo(d.lastSeen) }}</span>
+                <span v-if="quotaRemaining(d) === 'inf'" class="u-badge u-badge-violet">∞ 无限名额</span>
+                <span v-else-if="quotaRemaining(d) > 0" class="u-badge u-badge-emerald">剩 {{ quotaRemaining(d) }} 名额</span>
+                <span v-else class="u-badge u-badge-amber">名额已满，请先解绑旧设备</span>
+              </div>
+              <div style="font-size:12px;color:var(--ui-text-muted);margin-top:5px">
+                设备ID：<code>{{ d.maskedId }}</code>
+                <template v-if="d.lanIp"> · 内网：<code>{{ d.lanIp }}</code></template>
+              </div>
+              <div class="u-qtags" style="margin-top:8px">
+                <span v-for="tag in quickTagsFor(d)" :key="tag" class="u-qtag" @click="pendingNotes[d.id] = tag">{{ tag }}</span>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <input class="u-input" style="width:150px" v-model="pendingNotes[d.id]" maxlength="40" placeholder="设备备注（可选）" />
+              <button class="u-btn u-btn-primary" :disabled="quotaRemaining(d) === 0" @click="bindDev(d)">授权绑定</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 我已授权的设备 -->
+    <section class="u-card">
+      <div class="u-card-head">
+        <div><h2 class="u-title">我已授权的设备</h2><p class="u-desc">可随时修改备注，或解绑旧设备以立即释放名额</p></div>
+        <span class="u-badge u-badge-emerald">{{ me.myDevices.length }} 台已绑定</span>
+      </div>
+      <div class="u-card-body">
+        <div v-if="me.myDevices.length === 0" class="u-empty">您还没有绑定任何设备</div>
+        <div v-else class="dev-list">
+          <div v-for="d in me.myDevices" :key="d.id" class="dev-item">
+            <div style="flex:1 1 240px;min-width:0">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <strong style="font-size:14.5px">{{ d.note || (d.platformName + '设备') }}</strong>
+                <span class="u-badge u-badge-emerald">{{ d.platformName }}</span>
+                <span class="u-badge" :class="d.clientType === 'tv' ? 'u-badge-sky' : 'u-badge-amber'">{{ (d.clientType || 'app').toUpperCase() }}</span>
+                <span v-if="d.osType" class="u-badge" :class="osBadgeClass(d.osType)">{{ d.osType }}<template v-if="d.model"> · {{ d.model }}</template></span>
+              </div>
+              <div style="font-size:12px;color:var(--ui-text-muted);margin-top:5px">
+                设备ID：<code>{{ d.maskedId }}</code>
+                <template v-if="d.lanIp"> · 内网：<code>{{ d.lanIp }}</code></template>
+                · 最近活跃：{{ fmtAgo(d.lastSeen) }}
+              </div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="u-btn u-btn-outline u-btn-sm" @click="openNoteModal(d)">改备注</button>
+              <button class="u-btn u-btn-danger u-btn-sm" @click="askUnbind(d)">解绑释放名额</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 改备注弹窗（零原生 prompt） -->
+  <div v-if="noteModal.open" class="u-modal-backdrop" @click.self="noteModal.open = false">
+    <div class="u-modal" style="max-width:400px">
+      <div class="u-modal-head">
+        <h3 class="u-title">修改设备备注</h3>
+        <button class="u-btn u-btn-ghost u-btn-icon" @click="noteModal.open = false">✕</button>
+      </div>
+      <div class="u-modal-body">
+        <label class="u-label">备注名称（最多 40 字）</label>
+        <input class="u-input" v-model="noteModal.note" maxlength="40" placeholder="例如：客厅电视" @keyup.enter="submitNote" />
+        <div class="u-qtags" style="margin-top:10px">
+          <span v-for="tag in quickTagsFor(noteModal)" :key="tag" class="u-qtag" @click="noteModal.note = tag">{{ tag }}</span>
+        </div>
+      </div>
+      <div class="u-modal-foot">
+        <button class="u-btn u-btn-outline" @click="noteModal.open = false">取消</button>
+        <button class="u-btn u-btn-primary" @click="submitNote">保存备注</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 解绑确认弹窗（零原生 confirm） -->
+  <div v-if="unbindModal.open" class="u-modal-backdrop" @click.self="unbindModal.open = false">
+    <div class="u-modal" style="max-width:400px">
+      <div class="u-modal-head">
+        <h3 class="u-title">解绑设备</h3>
+        <button class="u-btn u-btn-ghost u-btn-icon" @click="unbindModal.open = false">✕</button>
+      </div>
+      <div class="u-modal-body" style="color:var(--ui-text-secondary)">
+        确认解绑「{{ unbindModal.label }}」？解绑后将立即释放对应平台名额，该设备将无法继续观看 VIP 内容。
+      </div>
+      <div class="u-modal-foot">
+        <button class="u-btn u-btn-outline" @click="unbindModal.open = false">取消</button>
+        <button class="u-btn u-btn-danger-solid" @click="confirmUnbind">确认解绑</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 改密码弹窗 -->
+  <div v-if="pwdModal.open" class="u-modal-backdrop" @click.self="pwdModal.open = false">
+    <div class="u-modal" style="max-width:380px">
+      <div class="u-modal-head">
+        <h3 class="u-title">修改登录密码</h3>
+        <button class="u-btn u-btn-ghost u-btn-icon" @click="pwdModal.open = false">✕</button>
+      </div>
+      <div class="u-modal-body">
+        <div style="margin-bottom:12px"><label class="u-label">原密码</label><input class="u-input" type="password" v-model="pwdModal.oldPassword" /></div>
+        <div><label class="u-label">新密码（至少 6 位）</label><input class="u-input" type="password" v-model="pwdModal.newPassword" @keyup.enter="submitPwd" /></div>
+      </div>
+      <div class="u-modal-foot">
+        <button class="u-btn u-btn-outline" @click="pwdModal.open = false">取消</button>
+        <button class="u-btn u-btn-primary" @click="submitPwd">确认修改</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/assets/vue.global.prod.js"></script>
+<script>
+const { createApp, ref, reactive, onMounted, onUnmounted } = Vue;
+
+createApp({
+  setup() {
+    const dark = ref(localStorage.getItem('relay_theme') === 'dark');
+    const applyTheme = () => document.documentElement.classList.toggle('dark', dark.value);
+    const toggleDark = () => { dark.value = !dark.value; localStorage.setItem('relay_theme', dark.value ? 'dark' : 'light'); applyTheme(); };
+    applyTheme();
+
+    const authed = ref(false);
+    const loggingIn = ref(false);
+    const loading = ref(false);
+    const autoPoll = ref(true);
+    let pollTimer = null;
+
+    const loginForm = reactive({ username: '', password: '' });
+    const pendingNotes = reactive({});
+    const noteModal = reactive({ open: false, id: '', note: '', osType: '', clientType: 'app' });
+    const unbindModal = reactive({ open: false, id: '', label: '' });
+    const pwdModal = reactive({ open: false, oldPassword: '', newPassword: '' });
+    const me = reactive({
+      user: { username: '', expiresAt: 0 }, matchMode: 'exact_ip', windowMin: 15,
+      quotaSummary: [], myDevices: [], pendingDevices: []
+    });
+
+    const toasts = ref([]);
+    const notify = (msg, err = false) => {
+      const id = Date.now() + Math.random();
+      toasts.value.push({ id, msg, err });
+      setTimeout(() => { toasts.value = toasts.value.filter(x => x.id !== id); }, 2800);
+    };
+
+    const fmtDate = (ms) => new Date(ms).toLocaleDateString('zh-CN');
+    const fmtAgo = (ms) => {
+      if (!ms) return '-';
+      const s = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+      if (s < 60) return s + ' 秒前';
+      const m = Math.floor(s / 60);
+      if (m < 60) return m + ' 分钟前';
+      const h = Math.floor(m / 60);
+      return h < 24 ? h + ' 小时前' : fmtDate(ms);
+    };
+    const osBadgeClass = (os) => {
+      const s = String(os || '').toLowerCase();
+      if (s.includes('鸿蒙') || s.includes('harmony')) return 'u-badge-amber';
+      if (s.includes('tv')) return 'u-badge-sky';
+      if (s.includes('android')) return 'u-badge-emerald';
+      if (s.includes('ios') || s.includes('ipados')) return 'u-badge-violet';
+      return '';
+    };
+    const quickTagsFor = (d) => {
+      const os = String(d.osType || '').toLowerCase();
+      if (d.clientType === 'tv' || os.includes('tv')) return ['客厅电视', '卧室电视', '书房电视'];
+      if (os.includes('鸿蒙') || os.includes('harmony')) return ['我的鸿蒙手机', '华为平板', '备用鸿蒙'];
+      if (os.includes('ios') || os.includes('ipados')) return ['我的 iPhone', '我的 iPad'];
+      return ['我的安卓手机', '安卓平板', '备用手机'];
+    };
+
+    const quotaRemaining = (d) => {
+      const k = d.platform + ':' + (d.clientType || 'app');
+      const q = me.quotaSummary.find(x => x.key === k);
+      if (!q) return 0;
+      if (q.limit === -1) return 'inf';
+      return Math.max(0, q.limit - q.used);
+    };
+
+    const loadMe = async (showTip = false) => {
+      loading.value = true;
+      try {
+        const r = await fetch('/relay-api/user/me', { cache: 'no-store' });
+        if (!r.ok) { authed.value = false; return; }
+        const d = await r.json();
+        authed.value = true;
+        me.user = d.user || {};
+        me.matchMode = d.matchMode || 'exact_ip'; me.windowMin = d.windowMin || 15;
+        me.quotaSummary = d.quotaSummary || []; me.myDevices = d.myDevices || []; me.pendingDevices = d.pendingDevices || [];
+        if (showTip) notify('已完成当前网络扫描');
+      } finally { loading.value = false; }
+    };
+
+    const startPoll = () => { stopPoll(); if (autoPoll.value) pollTimer = setInterval(() => { if (authed.value) loadMe(false); }, 10000); };
+    const stopPoll = () => { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } };
+    const toggleAutoPoll = () => { autoPoll.value = !autoPoll.value; startPoll(); };
+
+    const doLogin = async () => {
+      if (!loginForm.username.trim() || !loginForm.password) { notify('请输入用户名和密码', true); return; }
+      loggingIn.value = true;
+      try {
+        const r = await fetch('/relay-api/user/login', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: loginForm.username.trim(), password: loginForm.password })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.ok) { notify(d.error || '登录失败', true); return; }
+        loginForm.password = '';
+        await loadMe(false); startPoll(); notify('登录成功');
+      } finally { loggingIn.value = false; }
+    };
+    const doLogout = async () => { stopPoll(); await fetch('/relay-api/user/logout', { method: 'POST' }); authed.value = false; notify('已退出登录'); };
+
+    const bindDev = async (d) => {
+      const r = await fetch('/relay-api/user/device/bind', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: d.id, note: (pendingNotes[d.id] || '').trim() })
+      });
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok || !res.ok) { notify(res.error || '绑定失败', true); return; }
+      delete pendingNotes[d.id];
+      notify('授权成功！请切回 App 重新点击播放');
+      await loadMe(false);
+    };
+
+    const openNoteModal = (d) => {
+      noteModal.id = d.id;
+      noteModal.note = d.note || '';
+      noteModal.osType = d.osType || '';
+      noteModal.clientType = d.clientType || 'app';
+      noteModal.open = true;
+    };
+    const submitNote = async () => {
+      const r = await fetch('/relay-api/user/device/note', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: noteModal.id, note: noteModal.note.trim() })
+      });
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok || !res.ok) { notify(res.error || '修改失败', true); return; }
+      noteModal.open = false;
+      notify('备注已更新');
+      await loadMe(false);
+    };
+
+    const askUnbind = (d) => { unbindModal.id = d.id; unbindModal.label = d.note || (d.platformName + '设备'); unbindModal.open = true; };
+    const confirmUnbind = async () => {
+      const id = unbindModal.id;
+      unbindModal.open = false;
+      const r = await fetch('/relay-api/user/device/unbind', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id })
+      });
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok || !res.ok) { notify(res.error || '解绑失败', true); return; }
+      notify('已解绑并释放名额');
+      await loadMe(false);
+    };
+
+    const openPwdModal = () => { pwdModal.oldPassword = ''; pwdModal.newPassword = ''; pwdModal.open = true; };
+    const submitPwd = async () => {
+      const r = await fetch('/relay-api/user/password', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ oldPassword: pwdModal.oldPassword, newPassword: pwdModal.newPassword })
+      });
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok || !res.ok) { notify(res.error || '修改失败', true); return; }
+      pwdModal.open = false;
+      notify('密码修改成功');
+    };
+
+    onMounted(async () => { await loadMe(false); startPoll(); });
+    onUnmounted(() => stopPoll());
+
+    return {
+      dark, toggleDark, authed, loggingIn, loading, autoPoll, toggleAutoPoll,
+      loginForm, pendingNotes, noteModal, unbindModal, pwdModal, me, toasts,
+      fmtDate, fmtAgo, osBadgeClass, quickTagsFor, quotaRemaining, loadMe, doLogin, doLogout,
+      bindDev, openNoteModal, submitNote, askUnbind, confirmUnbind, openPwdModal, submitPwd
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
