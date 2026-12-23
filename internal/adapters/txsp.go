@@ -627,11 +627,41 @@ func scrubTxspPreviewMeta(s string) string {
 	ch, _ := txspAsFloat64(vi0["ch"])
 	st, _ := txspAsFloat64(vi0["st"])
 	td, _ := txspAsFloat64(vi0["td"])
-	if st != 2 || ch < 1 || td <= 600 || previewVal >= td*0.9 {
+	if st != 2 || ch < 1 {
 		return s
 	}
-	actualDur := txspMeasureStreamDuration(vi0)
-	if actualDur <= previewVal+60 || actualDur < td*0.8 {
+	if td > 0 {
+		// 有总时长：保持原判断（整集才改）
+		if td <= 600 || previewVal >= td*0.9 {
+			return s
+		}
+		actualDur := txspMeasureStreamDuration(vi0)
+		if actualDur <= previewVal+60 || actualDur < td*0.8 {
+			return s
+		}
+		return replaceTopLevelJsonNumberField(s, "preview", "-8")
+	}
+	// td 缺失（上游 JSON 没带 td）：用兜底判断——
+	// 只要 em==0、有 4K/臻彩等高档位（说明账号有权拿到了全量片源），
+	// 且 preview 不大（<900s），就当作整集，把 preview 置 -8，
+	// 否则 App 会按 300s 试看计时，播到点弹「试看结束」。
+	if previewVal >= 900 {
+		return s
+	}
+	if hasHighTier := func() bool {
+		if fl, ok := root["fl"].(map[string]any); ok {
+			if fis, ok := fl["fi"].([]any); ok {
+				for _, it := range fis {
+					if fi, ok := it.(map[string]any); ok {
+						if isHighQualityDefn(fmt.Sprintf("%v", fi["name"])) {
+							return true
+						}
+					}
+				}
+			}
+		}
+		return false
+	}(); !hasHighTier {
 		return s
 	}
 	return replaceTopLevelJsonNumberField(s, "preview", "-8")
