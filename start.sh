@@ -16,4 +16,4 @@ if [ ! -x bin/media-relay ]; then
 fi
 
 echo "[start] BIND=0.0.0.0 ADMIN_PORT=$ADMIN RELAY_PORT=$PORT DATA_FILE=${DATA_FILE:-./data.json}"
-exec env BIND="${BIND:-0.0.0.0}" ADMIND_PORT="$ADMIN" ADMIN_PORT="$ADMIN" RELAY_PORT="$PORT" DATA_FILE="${DATA_FILE:-./data.json}" ./bin/media-relay
+exec env BIND="${BIND:-0.0.0.0}" ADMIN_PORT="$ADMIN" RELAY_PORT="$PORT" DATA_FILE="${DATA_FILE:-./data.json}" ./bin/media-relay
