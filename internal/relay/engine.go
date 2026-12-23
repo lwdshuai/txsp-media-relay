@@ -52,20 +52,23 @@ func isAdminRoute(p string) bool {
 
 func (e *Engine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	localPort := ParseLocalPort(r)
-	if r.URL.Path == "/" && e.AdminH != nil && e.AdminPort > 0 && localPort == e.AdminPort {
+	// 单端口模式（AdminPort == RelayPort）：管理路由与业务路由走同一个端口，不再互相禁止
+	singlePort := e.AdminPort > 0 && e.AdminPort == e.RelayPort
+	if r.URL.Path == "/" && e.AdminH != nil && e.AdminPort > 0
+		&& (localPort == e.AdminPort || singlePort) {
 		e.AdminH.ServeHTTP(w, r)
 		return
 	}
 	if isAdminRoute(r.URL.Path) {
 		// 管理/授权/状态路由严格隔离：若配置了专属 AdminPort，业务代理端口禁止越权访问管理路由
-		if e.AdminH != nil && (e.AdminPort == 0 || localPort == 0 || localPort == e.AdminPort) {
+		if e.AdminH != nil && (e.AdminPort == 0 || localPort == 0 || localPort == e.AdminPort || singlePort) {
 			e.AdminH.ServeHTTP(w, r)
 			return
 		}
 		http.Error(w, `{"code":-403,"message":"admin route forbidden on relay port"}`, http.StatusForbidden)
 		return
 	}
-	if e.AdminPort > 0 && localPort == e.AdminPort {
+	if e.AdminPort > 0 && localPort == e.AdminPort && !singlePort {
 		http.Error(w, `{"code":-403,"message":"relay traffic forbidden on admin port"}`, http.StatusForbidden)
 		return
 	}
