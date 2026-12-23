@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -426,6 +427,7 @@ func (s *Store) load() error {
 		db.AdminPassHash = HashPass(initPass)
 		passFile := filepath.Join(s.dir, "admin-password.txt")
 		_ = os.WriteFile(passFile, []byte(initPass+"\n"), 0o600)
+		log.Printf("[init] admin password: %s (also written to %s)", initPass, passFile)
 	}
 	if db.RelayAPIKey == "" {
 		db.RelayAPIKey = "rk_" + randomHex(16)
