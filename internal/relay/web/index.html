@@ -1,0 +1,1616 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Media Relay · 管理员控制台</title>
+  <link rel="stylesheet" href="/assets/nuxt-ui.css" />
+  <style>
+    .dash { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 246px; flex-shrink: 0;
+      background: var(--ui-surface);
+      border-right: 1px solid var(--ui-border);
+      display: flex; flex-direction: column;
+      position: sticky; top: 0; height: 100vh;
+    }
+    .side-head {
+      height: 56px; padding: 0 16px;
+      border-bottom: 1px solid var(--ui-border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .side-nav { padding: 12px 10px; flex: 1; display: flex; flex-direction: column; gap: 3px; overflow-y: auto; }
+    .nav-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 11px; border-radius: 8px;
+      color: var(--ui-text-secondary); font-size: 13px; font-weight: 500;
+      border: none; background: transparent; cursor: pointer; text-align: left; width: 100%;
+      transition: all 0.14s ease;
+    }
+    .nav-left { display: inline-flex; align-items: center; gap: 9px; }
+    .nav-item:hover { background: var(--ui-surface-subtle); color: var(--ui-text); }
+    .nav-item.active { background: var(--ui-primary-soft); color: var(--ui-primary); font-weight: 600; }
+    .side-foot {
+      padding: 12px; border-top: 1px solid var(--ui-border);
+      display: flex; flex-direction: column; gap: 7px;
+    }
+    .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .topbar {
+      height: 56px; padding: 0 24px;
+      background: var(--ui-surface);
+      border-bottom: 1px solid var(--ui-border);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      position: sticky; top: 0; z-index: 20;
+    }
+    .content { padding: 20px 24px 52px; max-width: 1380px; width: 100%; margin: 0 auto; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .stat-card {
+      background: var(--ui-surface); border: 1px solid var(--ui-border);
+      border-radius: 12px; padding: 14px 16px; box-shadow: var(--ui-shadow-xs);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .stat-label { font-size: 12px; color: var(--ui-text-muted); font-weight: 500; }
+    .stat-val { font-size: 24px; font-weight: 700; margin-top: 4px; letter-spacing: -0.02em; }
+    .stat-ico {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: var(--ui-surface-subtle); color: var(--ui-text-secondary);
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    .setting-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 14px 16px; border: 1px solid var(--ui-border); border-radius: 11px;
+      background: var(--ui-bg);
+    }
+    .login-shell { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .login-card { width: 100%; max-width: 396px; }
+    .sub-dev-chip {
+      display: flex; flex-direction: column; gap: 6px; padding: 9px 12px;
+      border-radius: 10px; background: var(--ui-surface); border: 1px solid var(--ui-border);
+      font-size: 12px; min-width: 300px; flex: 1 1 320px; max-width: 460px;
+    }
+    .u-stepper input.q-num-inp {
+      width: 44px; text-align: center; font-size: 12.5px; font-weight: 600;
+      border: none; border-left: 1px solid var(--ui-border); border-right: 1px solid var(--ui-border);
+      background: transparent; color: var(--ui-text); padding: 4px 2px; outline: none;
+      -moz-appearance: textfield;
+    }
+    .u-stepper input.q-num-inp::-webkit-outer-spin-button,
+    .u-stepper input.q-num-inp::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .mobile-menu-btn { display: none; }
+    .side-mask { display: none; }
+    .spin { animation: spin 0.9s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (max-width: 880px) {
+      .sidebar { position: fixed; left: -260px; z-index: 80; transition: left 0.2s ease; }
+      .sidebar.open { left: 0; }
+      .side-mask.open { display: block; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 70; }
+      .mobile-menu-btn { display: inline-flex; }
+      .topbar { padding: 0 14px; }
+      .content { padding: 14px 14px 42px; }
+    }
+  </style>
+</head>
+<body>
+<div id="app" v-cloak>
+  <!-- Toasts -->
+  <div class="u-toasts">
+    <div v-for="t in toasts" :key="t.id" class="u-toast" :class="{ err: t.err }">
+      <svg v-if="!t.err" class="u-ico u-ico-sm" style="color:var(--ui-primary)" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+      <svg v-else class="u-ico u-ico-sm" style="color:#ef4444" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg>
+      <span>{{ t.msg }}</span>
+    </div>
+  </div>
+
+  <!-- 登录页 -->
+  <div v-if="!authed" class="login-shell">
+    <div class="u-card login-card">
+      <div class="u-card-body" style="padding:28px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+          <div class="u-brand"><span class="u-brand-dot">M</span>Media Relay</div>
+          <button class="u-btn u-btn-ghost u-btn-icon" @click="toggleDark" :title="dark ? '切换浅色' : '切换深色'">
+            <svg v-if="dark" class="u-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <svg v-else class="u-ico" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
+        </div>
+        <h1 class="u-title" style="font-size:19px">管理员控制台</h1>
+        <p class="u-desc" style="margin-bottom:20px">全量用户配额、设备备注指派与 VIP 账号池管理</p>
+        <div style="margin-bottom:14px">
+          <label class="u-label">管理员密码</label>
+          <input class="u-input" type="password" v-model="loginPwd" @keyup.enter="doLogin" placeholder="输入 admin-password.txt 中的密码" autofocus />
+        </div>
+        <button class="u-btn u-btn-primary" style="width:100%;padding:9px" :disabled="loggingIn" @click="doLogin">
+          {{ loggingIn ? '正在验证...' : '登录控制台' }}
+        </button>
+        <div style="margin-top:16px;text-align:center">
+          <a href="/user" class="u-btn u-btn-ghost u-btn-sm">前往普通用户自助授权页 →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 管理主界面 -->
+  <div v-else class="dash">
+    <div class="side-mask" :class="{ open: mobileMenu }" @click="mobileMenu = false"></div>
+
+    <aside class="sidebar" :class="{ open: mobileMenu }">
+      <div class="side-head">
+        <div class="u-brand"><span class="u-brand-dot">M</span>Media Relay</div>
+        <span class="u-badge u-badge-emerald"><span class="u-dot"></span>Admin</span>
+      </div>
+      <nav class="side-nav">
+        <button class="nav-item" :class="{ active: tab === 'users' }" @click="goTab('users')">
+          <span class="nav-left">
+            <svg class="u-ico" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            用户与名额
+          </span>
+          <span class="u-badge">{{ state.users.length }}</span>
+        </button>
+        <button class="nav-item" :class="{ active: tab === 'devices' }" @click="goTab('devices')">
+          <span class="nav-left">
+            <svg class="u-ico" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+            全部设备
+          </span>
+          <span class="u-badge" :class="pendingCount > 0 ? 'u-badge-amber' : ''">{{ pendingCount > 0 ? pendingCount + ' 待审' : state.devices.length }}</span>
+        </button>
+        <button class="nav-item" :class="{ active: tab === 'access' }" @click="goTab('access')">
+          <span class="nav-left">
+            <svg class="u-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>
+            访问控制
+          </span>
+          <span class="u-badge" :class="disabledAccessCount > 0 ? 'u-badge-rose' : 'u-badge-emerald'">{{ disabledAccessCount > 0 ? '已禁 ' + disabledAccessCount : '全开放' }}</span>
+        </button>
+        <button class="nav-item" :class="{ active: tab === 'settings' }" @click="goTab('settings')">
+          <span class="nav-left">
+            <svg class="u-ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
+            公网门控策略
+          </span>
+          <span class="u-badge" :class="state.enforceDeviceAuth ? 'u-badge-emerald' : ''">{{ state.enforceDeviceAuth ? '开启' : '关闭' }}</span>
+        </button>
+        <button class="nav-item" :class="{ active: tab === 'accounts' }" @click="goTab('accounts')">
+          <span class="nav-left">
+            <svg class="u-ico" viewBox="0 0 24 24"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg>
+            VIP 账号池
+          </span>
+          <span class="u-badge">{{ validAccCount }}/{{ state.accounts.length }}</span>
+        </button>
+        <button class="nav-item" :class="{ active: tab === 'platforms' }" @click="goTab('platforms')">
+          <span class="nav-left">
+            <svg class="u-ico" viewBox="0 0 24 24"><rect width="8" height="8" x="3" y="3" rx="2"/><rect width="8" height="8" x="13" y="3" rx="2"/><rect width="8" height="8" x="3" y="13" rx="2"/><rect width="8" height="8" x="13" y="13" rx="2"/></svg>
+            端口与上游
+          </span>
+          <span class="u-badge">{{ state.platforms.length }}</span>
+        </button>
+      </nav>
+      <div class="side-foot">
+        <a href="/user" target="_blank" class="u-btn u-btn-outline u-btn-sm" style="width:100%">
+          <svg class="u-ico u-ico-sm" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+          打开用户端 /user
+        </a>
+        <div style="display:flex;gap:6px">
+          <button class="u-btn u-btn-outline u-btn-sm" style="flex:1" @click="toggleDark">
+            <svg v-if="dark" class="u-ico u-ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg>
+            <svg v-else class="u-ico u-ico-sm" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            {{ dark ? '浅色' : '深色' }}
+          </button>
+          <button class="u-btn u-btn-danger u-btn-sm" style="flex:1" @click="doLogout">退出</button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div style="display:flex;align-items:center;gap:10px">
+          <button class="u-btn u-btn-outline u-btn-icon mobile-menu-btn" @click="mobileMenu = !mobileMenu">
+            <svg class="u-ico" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <h2 class="u-title">{{ tabTitle }}</h2>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <button v-if="tab === 'users'" class="u-btn u-btn-primary u-btn-sm" @click="openUserModal(null)">
+            <svg class="u-ico u-ico-sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            新建用户
+          </button>
+          <button v-if="tab === 'accounts'" class="u-btn u-btn-primary u-btn-sm" @click="openImportModal">
+            <svg class="u-ico u-ico-sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            导入账号
+          </button>
+          <button class="u-btn u-btn-outline u-btn-sm" :disabled="loading" @click="loadState(true)">
+            <svg class="u-ico u-ico-sm" :class="{ spin: loading }" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+            刷新
+          </button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- 统计卡 -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div><div class="stat-label">多租户用户</div><div class="stat-val">{{ state.users.length }}</div></div>
+            <div class="stat-ico"><svg class="u-ico" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></div>
+          </div>
+          <div class="stat-card">
+            <div><div class="stat-label">已授权设备</div><div class="stat-val" style="color:var(--ui-primary)">{{ okDevCount }}</div></div>
+            <div class="stat-ico" style="color:var(--ui-primary);background:var(--ui-primary-soft)"><svg class="u-ico" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></div>
+          </div>
+          <div class="stat-card" style="cursor:pointer" @click="goTab('devices'); devStatus = 'pending'">
+            <div><div class="stat-label">待授权设备</div><div class="stat-val" style="color:#d97706">{{ pendingCount }}</div></div>
+            <div class="stat-ico" style="color:#d97706;background:rgba(245,158,11,0.12)"><svg class="u-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
+          </div>
+          <div class="stat-card">
+            <div><div class="stat-label">有效 VIP 账号</div><div class="stat-val">{{ validAccCount }} <span style="font-size:13px;color:var(--ui-text-muted);font-weight:500">/ {{ state.accounts.length }}</span></div></div>
+            <div class="stat-ico"><svg class="u-ico" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/></svg></div>
+          </div>
+        </div>
+
+        <!-- Tab 1: 用户与名额 -->
+        <section v-if="tab === 'users'" class="u-card">
+          <div class="u-card-head">
+            <div>
+              <h3 class="u-title">用户与平台名额管理</h3>
+              <p class="u-desc">点击用户名下「已绑设备」可展开查看并直接编辑备注或解绑</p>
+            </div>
+            <div class="u-search-box" style="width:240px">
+              <svg class="u-ico u-ico-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input class="u-input" v-model="userSearch" placeholder="搜索用户名 / 备注..." />
+              <button v-if="userSearch" class="u-search-clear" @click="userSearch = ''">✕</button>
+            </div>
+          </div>
+          <!-- 用户批量操作浮动条 -->
+          <div v-if="selectedUserIds.length > 0" style="padding:10px 20px;background:var(--ui-primary-soft);border-bottom:1px solid var(--ui-primary-border);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
+            <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600">
+              <span>已选中 {{ selectedUserIds.length }} 个用户</span>
+              <button class="u-btn u-btn-ghost u-btn-xs" @click="selectedUserIds = []">取消全选</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <button class="u-btn u-btn-primary u-btn-xs" @click="runUserBatch('enable')">批量启用</button>
+              <button class="u-btn u-btn-amber u-btn-xs" @click="runUserBatch('disable')">批量禁用</button>
+              <button class="u-btn u-btn-danger u-btn-xs" @click="askUserBatchDelete">批量删除</button>
+            </div>
+          </div>
+          <div class="u-table-wrap">
+            <table class="u-table">
+              <thead>
+                <tr>
+                  <th style="width:36px"><input type="checkbox" :checked="allFilteredUsersSelected" @change="toggleSelectAllUsers" /></th>
+                  <th>用户与备注</th>
+                  <th>启用开关 / 状态</th>
+                  <th>有效期</th>
+                  <th>已开通平台名额 (已用/上限)</th>
+                  <th>已绑设备</th>
+                  <th style="text-align:right">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template v-for="u in filteredUsers" :key="u.id">
+                  <tr>
+                    <td><input type="checkbox" :value="u.id" v-model="selectedUserIds" /></td>
+                    <td>
+                      <div style="font-weight:600">{{ u.username }}</div>
+                      <div style="font-size:12px;color:var(--ui-text-muted)">{{ u.note || '无备注' }}</div>
+                    </td>
+                    <td style="white-space:nowrap">
+                      <div style="display:flex;align-items:center;gap:8px">
+                        <button type="button" class="u-switch" :class="{ on: u.enabled }" @click="toggleUserEnabled(u)" :title="u.enabled ? '点击禁用该用户' : '点击启用该用户'"><span class="u-switch-thumb"></span></button>
+                        <span v-if="!u.enabled" class="u-badge u-badge-rose"><span class="u-dot"></span>已禁用</span>
+                        <span v-else-if="isExpired(u)" class="u-badge u-badge-amber"><span class="u-dot"></span>已过期</span>
+                        <span v-else class="u-badge u-badge-emerald"><span class="u-dot"></span>正常</span>
+                      </div>
+                    </td>
+                    <td style="white-space:nowrap">{{ u.expiresAt > 0 ? fmtDate(u.expiresAt) : '永久有效' }}</td>
+                    <td style="max-width:520px">
+                      <div style="display:flex;flex-wrap:wrap;gap:4px">
+                        <span v-for="(lim, qk) in u.quotas" :key="qk" class="u-badge" :class="lim === -1 ? 'u-badge-violet' : 'u-badge-sky'">
+                          {{ fmtQuotaLabel(qk) }}: {{ (u.usedQuotas && u.usedQuotas[qk]) || 0 }}/{{ lim === -1 ? '∞' : lim }}
+                        </span>
+                        <span v-if="!u.quotas || Object.keys(u.quotas).length === 0" style="color:var(--ui-text-muted);font-size:12px">未开通</span>
+                      </div>
+                    </td>
+                    <td style="white-space:nowrap">
+                      <button class="u-btn u-btn-outline u-btn-xs" @click="toggleExpandUser(u.id)">
+                        {{ u.totalBound || 0 }} 台 {{ expandedUsers[u.id] ? '▴' : '▾' }}
+                      </button>
+                    </td>
+                    <td style="text-align:right;white-space:nowrap">
+                      <button class="u-btn u-btn-outline u-btn-xs" @click="openUserModal(u)">编辑名额</button>
+                      <button class="u-btn u-btn-danger u-btn-xs" style="margin-left:5px" @click="askDeleteUser(u)">删除</button>
+                    </td>
+                  </tr>
+                  <!-- 展开该用户名下已绑定的设备（含设备 ID、公网 IP、内网 IP、系统/机型） -->
+                  <tr v-if="expandedUsers[u.id]" class="sub-row">
+                    <td colspan="7">
+                      <div v-if="devicesOfUser(u.id).length === 0" style="font-size:12px;color:var(--ui-text-muted)">该用户暂未绑定任何设备</div>
+                      <div v-else style="display:flex;flex-wrap:wrap;gap:10px">
+                        <div v-for="d in devicesOfUser(u.id)" :key="d.id" class="sub-dev-chip">
+                          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
+                              <strong>{{ d.note || platName(d.platform) }}</strong>
+                              <span class="u-badge" :class="d.clientType === 'tv' ? 'u-badge-sky' : 'u-badge-amber'">{{ (d.clientType||'app').toUpperCase() }}</span>
+                              <span v-if="d.osType" class="u-badge" :class="osBadgeClass(d.osType)">{{ d.osType }}<template v-if="d.model"> · {{ d.model }}</template></span>
+                            </div>
+                            <div style="display:flex;gap:4px">
+                              <button class="u-btn u-btn-outline u-btn-xs" @click="openDevModal(d)">备注/编辑</button>
+                              <button class="u-btn u-btn-danger u-btn-xs" @click="setDev(d.id, 'pending', true)">解绑</button>
+                            </div>
+                          </div>
+                          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--ui-text-muted)">
+                            <span>设备ID:</span>
+                            <code class="u-copy" style="max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" @click="copyText(d.id)" :title="d.id">{{ d.id }}</code>
+                          </div>
+                          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--ui-text-muted)">
+                            <span>公网IP: <code v-if="d.publicIp" class="u-copy" @click="copyText(d.publicIp)">{{ d.publicIp }}</code><span v-else>局域网直连</span></span>
+                            <span>内网IP: <code v-if="d.lanIp" class="u-copy" @click="copyText(d.lanIp)">{{ d.lanIp }}</code><span v-else>公网 NAT</span></span>
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                </template>
+                <tr v-if="filteredUsers.length === 0">
+                  <td colspan="7" class="u-empty">暂无普通用户，点击右上角「新建用户」开始分配平台与名额</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Tab 2: 全部设备 -->
+        <section v-if="tab === 'devices'" class="u-card">
+          <div class="u-card-head">
+            <div class="u-pills">
+              <button class="u-pill" :class="{ active: devStatus === '' }" @click="devStatus = ''">全部 ({{ state.devices.length }})</button>
+              <button class="u-pill" :class="{ active: devStatus === 'pending' }" @click="devStatus = 'pending'">待授权 ({{ pendingCount }})</button>
+              <button class="u-pill" :class="{ active: devStatus === 'ok' }" @click="devStatus = 'ok'">已授权 ({{ okDevCount }})</button>
+              <button class="u-pill" :class="{ active: devStatus === 'blocked' }" @click="devStatus = 'blocked'">已拉黑 ({{ blockedDevCount }})</button>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <button v-if="weakDevCount > 0" class="u-btn u-btn-danger u-btn-xs" @click="purgeWeakDevices" title="一键清除遗留的 weak: 弱指纹">
+                一键清理弱指纹 ({{ weakDevCount }})
+              </button>
+              <span v-else class="u-badge u-badge-emerald" title="已启用零弱指纹入库策略，仅收录强设备标识">强指纹 100%</span>
+              <select class="u-select" style="width:136px" v-model="devPlatFilter">
+                <option value="">全部平台</option>
+                <option v-for="p in state.platforms" :key="p.id" :value="p.id">{{ p.name }}</option>
+              </select>
+              <select class="u-select" style="width:154px" v-model="devOSFilter">
+                <option value="">全部系统</option>
+                <option value="harmony_all">鸿蒙 (全部)</option>
+                <option value="鸿蒙 HarmonyOS">鸿蒙 HarmonyOS</option>
+                <option value="鸿蒙 TV">鸿蒙 TV</option>
+                <option value="Android TV">Android TV</option>
+                <option value="Android">Android (手机/平板)</option>
+                <option value="iOS_all">iOS / iPadOS</option>
+                <option value="PC_all">PC / Web</option>
+              </select>
+              <div class="u-search-box" style="width:220px">
+                <svg class="u-ico u-ico-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input class="u-input" v-model="devSearch" placeholder="搜索 ID / IP / 系统 / 机型 / 备注" />
+                <button v-if="devSearch" class="u-search-clear" @click="devSearch = ''">✕</button>
+              </div>
+            </div>
+          </div>
+          <!-- 批量操作浮动条 -->
+          <div v-if="selectedDevIds.length > 0" style="padding:10px 20px;background:var(--ui-primary-soft);border-bottom:1px solid var(--ui-primary-border);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
+            <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600">
+              <span>已选中 {{ selectedDevIds.length }} 台设备</span>
+              <button class="u-btn u-btn-ghost u-btn-xs" @click="selectedDevIds = []">取消全选</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <button class="u-btn u-btn-primary u-btn-xs" @click="runBatch('ok')">批量放行</button>
+              <div style="display:inline-flex;align-items:center;gap:4px">
+                <select class="u-select" style="width:130px;padding:4px 8px;font-size:12px" v-model="batchAssignUserId">
+                  <option value="">选择用户指派...</option>
+                  <option v-for="u in state.users" :key="u.id" :value="u.id">{{ u.username }}</option>
+                </select>
+                <button class="u-btn u-btn-outline u-btn-xs" :disabled="!batchAssignUserId" @click="runBatch('assign')">指派</button>
+              </div>
+              <button class="u-btn u-btn-outline u-btn-xs" @click="runBatch('unbind')">批量解绑</button>
+              <button class="u-btn u-btn-amber u-btn-xs" @click="runBatch('blocked')">批量拉黑</button>
+              <button class="u-btn u-btn-danger u-btn-xs" @click="askBatchDelete">批量删除</button>
+            </div>
+          </div>
+          <div class="u-table-wrap">
+            <table class="u-table">
+              <thead>
+                <tr>
+                  <th style="width:36px"><input type="checkbox" :checked="allFilteredSelected" @change="toggleSelectAllFiltered" /></th>
+                  <th>备注与设备 ID</th>
+                  <th>系统 / 机型</th>
+                  <th>平台 / 端别</th>
+                  <th>归属用户</th>
+                  <th>公网 IP / 内网地址</th>
+                  <th>状态</th>
+                  <th>请求 / 拦截</th>
+                  <th>最近活跃</th>
+                  <th style="text-align:right">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="d in filteredDevices" :key="d.id">
+                  <td><input type="checkbox" :value="d.id" v-model="selectedDevIds" /></td>
+                  <td>
+                    <div style="display:flex;align-items:center;gap:6px">
+                      <strong v-if="d.note">{{ d.note }}</strong>
+                      <span v-else style="color:var(--ui-text-muted);font-size:12px">未备注</span>
+                      <button class="u-btn u-btn-ghost u-btn-xs" @click="openDevModal(d)" title="编辑备注与归属">
+                        <svg class="u-ico u-ico-sm" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                      </button>
+                    </div>
+                    <div style="margin-top:3px;display:flex;align-items:center;gap:5px;flex-wrap:wrap">
+                      <code class="u-copy" @click="copyText(d.id)" title="点击复制完整设备 ID">{{ d.id }}</code>
+                      <span v-if="devKindLabel(d)" class="u-badge" :class="devKindClass(d)">{{ devKindLabel(d) }}</span>
+                    </div>
+                    <div v-if="d.ua" style="font-size:11px;color:var(--ui-text-muted);margin-top:2px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" :title="d.ua">{{ d.ua }}</div>
+                  </td>
+                  <td style="white-space:nowrap">
+                    <span class="u-badge" :class="osBadgeClass(d.osType)">{{ d.osType || '未知系统' }}</span>
+                    <div v-if="d.model" style="font-size:11.5px;color:var(--ui-text-secondary);margin-top:3px">{{ d.model }}</div>
+                  </td>
+                  <td style="white-space:nowrap">
+                    <span style="font-weight:500">{{ platName(d.platform) }}</span>
+                    <span class="u-badge" :class="d.clientType === 'tv' ? 'u-badge-sky' : 'u-badge-amber'" style="margin-left:5px">{{ (d.clientType || 'app').toUpperCase() }}</span>
+                  </td>
+                  <td>
+                    <span v-if="d.ownerUsername" class="u-badge u-badge-violet">{{ d.ownerUsername }}</span>
+                    <span v-else-if="d.status === 'ok'" class="u-badge u-badge-emerald">管理员白名单</span>
+                    <span v-else style="color:var(--ui-text-muted)">-</span>
+                  </td>
+                  <td style="white-space:nowrap">
+                    <div><span style="font-size:11px;color:var(--ui-text-muted)">公网: </span><code v-if="d.publicIp" class="u-copy" @click="copyText(d.publicIp)" title="点击复制公网 IP">{{ d.publicIp }}</code><span v-else style="font-size:11.5px;color:var(--ui-text-muted)">局域网直连</span></div>
+                    <div style="margin-top:3px"><span style="font-size:11px;color:var(--ui-text-muted)">内网: </span><code v-if="d.lanIp" class="u-copy" @click="copyText(d.lanIp)">{{ d.lanIp }}</code><span v-else style="font-size:11.5px;color:var(--ui-text-muted)">公网 NAT</span></div>
+                  </td>
+                  <td>
+                    <span v-if="d.status === 'ok'" class="u-badge u-badge-emerald"><span class="u-dot"></span>已授权</span>
+                    <span v-else-if="d.status === 'blocked'" class="u-badge u-badge-rose"><span class="u-dot"></span>已拉黑</span>
+                    <span v-else class="u-badge u-badge-amber"><span class="u-dot"></span>待授权</span>
+                  </td>
+                  <td style="white-space:nowrap">{{ d.reqCount || 0 }} / <span style="color:#ef4444">{{ d.blocked || 0 }}</span></td>
+                  <td style="color:var(--ui-text-muted);white-space:nowrap">{{ fmtTime(d.lastSeen) }}</td>
+                  <td style="text-align:right;white-space:nowrap">
+                    <button v-if="d.status !== 'ok'" class="u-btn u-btn-soft u-btn-xs" @click="setDev(d.id, 'ok', false)">放行</button>
+                    <button class="u-btn u-btn-outline u-btn-xs" style="margin-left:4px" @click="openDevModal(d)">指派/备注</button>
+                    <button v-if="d.status !== 'blocked'" class="u-btn u-btn-amber u-btn-xs" style="margin-left:4px" @click="setDev(d.id, 'blocked', false)">拉黑</button>
+                    <button class="u-btn u-btn-danger u-btn-xs" style="margin-left:4px" @click="askDeleteDev(d)">删</button>
+                  </td>
+                </tr>
+                <tr v-if="filteredDevices.length === 0">
+                  <td colspan="10" class="u-empty">暂无符合条件的设备</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Tab 2.5: 访问控制（按操作系统 / 播放平台 × APP & TV 精细禁入） -->
+        <section v-if="tab === 'access'" style="display:flex;flex-direction:column;gap:16px">
+          <div class="u-card">
+            <div class="u-card-head">
+              <div>
+                <h3 class="u-title">按操作系统 / 终端类型全局开关</h3>
+                <p class="u-desc">关闭某个系统后，该系统发起的所有中转与取流请求将立即 403 硬阻断（开关即时生效）</p>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button class="u-btn u-btn-outline u-btn-xs" @click="setAllOS(false)">全部开放</button>
+                <button class="u-btn u-btn-amber u-btn-xs" @click="setAllOS(true)">全部禁用</button>
+              </div>
+            </div>
+            <div class="u-card-body">
+              <div class="form-grid">
+                <div v-for="item in osAccessItems" :key="item.key" class="setting-item">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:8px;font-weight:600">
+                      <span>{{ item.label }}</span>
+                      <span class="u-badge" :class="state.disabledOs[item.key] ? 'u-badge-rose' : 'u-badge-emerald'">
+                        {{ state.disabledOs[item.key] ? '已禁用' : '开放中' }}
+                      </span>
+                    </div>
+                    <div class="u-desc">{{ item.desc }}</div>
+                  </div>
+                  <button type="button" class="u-switch" :class="{ on: !state.disabledOs[item.key] }" @click="toggleOSAccess(item.key)" :title="state.disabledOs[item.key] ? '点击开放' : '点击禁用'">
+                    <span class="u-switch-thumb"></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="u-card">
+            <div class="u-card-head">
+              <div>
+                <h3 class="u-title">按播放平台 × 端别（APP / TV）开关</h3>
+                <p class="u-desc">可精细关闭任意单个平台的 APP 端、TV 端或整个平台（关闭后该端所有请求直接 403 拒绝且禁止新绑）</p>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button class="u-btn u-btn-outline u-btn-xs" @click="batchAccessRoutes('all', false)">全部开放</button>
+                <button class="u-btn u-btn-outline u-btn-xs" @click="batchAccessRoutes('app', false)">全启 APP</button>
+                <button class="u-btn u-btn-outline u-btn-xs" @click="batchAccessRoutes('tv', false)">全启 TV</button>
+                <button class="u-btn u-btn-amber u-btn-xs" @click="batchAccessRoutes('app', true)">全禁 APP</button>
+                <button class="u-btn u-btn-amber u-btn-xs" @click="batchAccessRoutes('tv', true)">全禁 TV</button>
+              </div>
+            </div>
+            <div class="u-table-wrap">
+              <table class="u-table">
+                <thead>
+                  <tr>
+                    <th>平台</th>
+                    <th>APP 端开关</th>
+                    <th>TV 端开关</th>
+                    <th style="text-align:right">整平台快捷操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="p in state.platforms" :key="p.id">
+                    <td>
+                      <strong>{{ p.name }}</strong>
+                      <span style="margin-left:6px"><code>{{ p.id }}</code></span>
+                    </td>
+                    <td>
+                      <div style="display:flex;align-items:center;gap:8px">
+                        <button type="button" class="u-switch" :class="{ on: !isRouteDisabled(p.id, 'app') }" @click="toggleRouteAccess(p.id, 'app')"><span class="u-switch-thumb"></span></button>
+                        <span class="u-badge" :class="isRouteDisabled(p.id, 'app') ? 'u-badge-rose' : 'u-badge-emerald'">
+                          {{ isRouteDisabled(p.id, 'app') ? 'APP 已禁用' : 'APP 开放' }}
+                        </span>
+                      </div>
+                    </td>
+                    <td>
+                      <div style="display:flex;align-items:center;gap:8px">
+                        <button type="button" class="u-switch" :class="{ on: !isRouteDisabled(p.id, 'tv') }" @click="toggleRouteAccess(p.id, 'tv')"><span class="u-switch-thumb"></span></button>
+                        <span class="u-badge" :class="isRouteDisabled(p.id, 'tv') ? 'u-badge-rose' : 'u-badge-sky'">
+                          {{ isRouteDisabled(p.id, 'tv') ? 'TV 已禁用' : 'TV 开放' }}
+                        </span>
+                      </div>
+                    </td>
+                    <td style="text-align:right;white-space:nowrap">
+                      <button v-if="isRouteDisabled(p.id, 'app') || isRouteDisabled(p.id, 'tv')" class="u-btn u-btn-soft u-btn-xs" @click="setPlatformBoth(p.id, false)">全部开放</button>
+                      <button v-if="!isRouteDisabled(p.id, 'app') || !isRouteDisabled(p.id, 'tv')" class="u-btn u-btn-danger u-btn-xs" style="margin-left:5px" @click="setPlatformBoth(p.id, true)">禁用整个平台</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 3: 全局策略 -->
+        <section v-if="tab === 'settings'" class="u-card">
+          <div class="u-card-head">
+            <div>
+              <h3 class="u-title">公网多用户门控与全局策略</h3>
+              <p class="u-desc">修改后点击右上角保存按钮即时生效</p>
+            </div>
+            <button class="u-btn u-btn-primary u-btn-sm" :disabled="savingSettings" @click="saveSettings">
+              {{ savingSettings ? '保存中...' : '保存全部策略' }}
+            </button>
+          </div>
+          <div class="u-card-body">
+            <div class="form-grid">
+              <div class="setting-item">
+                <div>
+                  <div style="font-weight:600">多用户设备授权门控 (EnforceDeviceAuth)</div>
+                  <div class="u-desc">开启后，未授权设备点播视频直接硬阻断（403 拒绝取流）并记入待授权池</div>
+                </div>
+                <button type="button" class="u-switch" :class="{ on: formSettings.enforceDeviceAuth }" @click="formSettings.enforceDeviceAuth = !formSettings.enforceDeviceAuth"><span class="u-switch-thumb"></span></button>
+              </div>
+              <div class="setting-item">
+                <div>
+                  <div style="font-weight:600">自动放行新设备 (AutoApprove)</div>
+                  <div class="u-desc">开启多用户门控时自动失效，仅作单人免审直连开关</div>
+                </div>
+                <button type="button" class="u-switch" :class="{ on: formSettings.autoApprove }" @click="formSettings.autoApprove = !formSettings.autoApprove"><span class="u-switch-thumb"></span></button>
+              </div>
+              <div class="setting-item">
+                <div>
+                  <div style="font-weight:600">待授权网络隔离模式</div>
+                  <div class="u-desc">公网部署选「严格同公网 IP」，同 Wi-Fi / 热点出口天然一致</div>
+                </div>
+                <select class="u-select" style="width:170px" v-model="formSettings.pendingMatchMode">
+                  <option value="exact_ip">严格同公网 IP (推荐)</option>
+                  <option value="lan_subnet">局域网同 /24 子网</option>
+                </select>
+              </div>
+              <div class="setting-item">
+                <div>
+                  <div style="font-weight:600">待授权可见窗口（分钟）</div>
+                  <div class="u-desc">仅展示最近 N 分钟内触发的新设备，防旧 IP 复用串号</div>
+                </div>
+                <input class="u-input" type="number" min="1" max="1440" style="width:92px;text-align:center" v-model.number="formSettings.pendingWindowMin" />
+              </div>
+              <div class="setting-item">
+                <div>
+                  <div style="font-weight:600">共享模式 (ShareMode)</div>
+                  <div class="u-desc">stealth 仅在取流接口注 VIP，绝不泄露登录态</div>
+                </div>
+                <select class="u-select" style="width:140px" v-model="formSettings.shareMode">
+                  <option value="stealth">stealth (推荐)</option>
+                  <option value="full">full</option>
+                  <option value="off">off</option>
+                </select>
+              </div>
+              <div class="setting-item">
+                <div>
+                  <div style="font-weight:600">默认画质偏好 (QualityMode)</div>
+                  <div class="u-desc">优先向 VIP 上游请求的最高画质档位</div>
+                </div>
+                <select class="u-select" style="width:140px" v-model="formSettings.qualityMode">
+                  <option value="4k">4K 极清</option>
+                  <option value="1080">1080P</option>
+                  <option value="auto">跟随客户端</option>
+                </select>
+              </div>
+              <div class="setting-item">
+                <div>
+                  <div style="font-weight:600">元信息响应缓存 (CacheOn)</div>
+                  <div class="u-desc">缓存只读配置与元信息请求以降低延迟</div>
+                </div>
+                <button type="button" class="u-switch" :class="{ on: formSettings.cacheOn }" @click="formSettings.cacheOn = !formSettings.cacheOn"><span class="u-switch-thumb"></span></button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 4: VIP 账号池 -->
+        <section v-if="tab === 'accounts'" class="u-card">
+          <div class="u-card-head">
+            <div>
+              <h3 class="u-title">上游 VIP 账号池</h3>
+              <p class="u-desc">支持修改账号备注名、查看 VIP/SVIP 到期时间与一键保活续期</p>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="u-btn u-btn-outline u-btn-sm" :disabled="refreshingAll" @click="refreshAllAccs">
+                {{ refreshingAll ? '全部刷新中...' : '全部刷新' }}
+              </button>
+              <button class="u-btn u-btn-primary u-btn-sm" @click="openImportModal">+ 导入新账号</button>
+            </div>
+          </div>
+          <!-- 账号池批量操作浮动条 -->
+          <div v-if="selectedAccIds.length > 0" style="padding:10px 20px;background:var(--ui-primary-soft);border-bottom:1px solid var(--ui-primary-border);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
+            <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600">
+              <span>已选中 {{ selectedAccIds.length }} 个 VIP 账号</span>
+              <button class="u-btn u-btn-ghost u-btn-xs" @click="selectedAccIds = []">取消全选</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <button class="u-btn u-btn-primary u-btn-xs" @click="runAccBatch('enable')">批量启用</button>
+              <button class="u-btn u-btn-amber u-btn-xs" @click="runAccBatch('disable')">批量禁用</button>
+              <button class="u-btn u-btn-danger u-btn-xs" @click="askAccBatchDelete">批量删除</button>
+            </div>
+          </div>
+          <div class="u-table-wrap">
+            <table class="u-table">
+              <thead>
+                <tr>
+                  <th style="width:36px"><input type="checkbox" :checked="allAccsSelected" @change="toggleSelectAllAccs" /></th>
+                  <th>平台</th><th>备注名</th><th>VIP / SVIP 与到期时间</th><th>UID</th><th>启用开关 / 状态</th><th>最近刷新</th><th style="text-align:right">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="a in state.accounts" :key="a.id" :style="a.disabled ? 'opacity:0.65' : ''">
+                  <td><input type="checkbox" :value="a.id" v-model="selectedAccIds" /></td>
+                  <td>
+                    <strong>{{ platName(a.platform) }}</strong>
+                    <div style="margin-top:2px"><code>{{ a.platform }}</code> <span class="u-badge" style="margin-left:3px">{{ a.clientScope }}</span></div>
+                  </td>
+                  <td>
+                    <div style="display:flex;align-items:center;gap:6px">
+                      <span>{{ a.name || '-' }}</span>
+                      <button class="u-btn u-btn-ghost u-btn-xs" @click="openAccNoteModal(a)" title="修改账号备注">
+                        <svg class="u-ico u-ico-sm" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                      </button>
+                    </div>
+                  </td>
+                  <td>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                      <span class="u-badge" :class="a.vip ? 'u-badge-violet' : ''">{{ a.vipLabel || (a.vip ? 'VIP' : '普通') }}</span>
+                      <span v-if="a.expiresAt > 0" class="u-badge" :class="daysLeft(a.expiresAt) <= 7 ? (daysLeft(a.expiresAt) <= 0 ? 'u-badge-rose' : 'u-badge-amber') : 'u-badge-emerald'">
+                        {{ fmtDate(a.expiresAt) }} ({{ daysLeft(a.expiresAt) > 0 ? '剩 ' + daysLeft(a.expiresAt) + ' 天' : '已到期' }})
+                      </span>
+                      <span v-else style="font-size:12px;color:var(--ui-text-muted)">到期时间未返回</span>
+                    </div>
+                  </td>
+                  <td><code class="u-copy" @click="copyText(a.uid)">{{ a.uid || '-' }}</code></td>
+                  <td style="white-space:nowrap">
+                    <div style="display:flex;align-items:center;gap:8px">
+                      <button type="button" class="u-switch" :class="{ on: !a.disabled }" @click="toggleAccDisabled(a)" :title="a.disabled ? '点击启用该账号' : '点击禁用该账号'"><span class="u-switch-thumb"></span></button>
+                      <span v-if="a.disabled" class="u-badge u-badge-amber"><span class="u-dot"></span>已禁用</span>
+                      <span v-else class="u-badge" :class="a.valid ? 'u-badge-emerald' : 'u-badge-rose'"><span class="u-dot"></span>{{ a.valid ? '有效' : ('失效(' + (a.failCount||0) + ')') }}</span>
+                    </div>
+                  </td>
+                  <td style="color:var(--ui-text-muted);white-space:nowrap">{{ fmtTime(a.lastRefresh) }}</td>
+                  <td style="text-align:right;white-space:nowrap">
+                    <button class="u-btn u-btn-outline u-btn-xs" :disabled="refreshingId === a.id || refreshingAll" @click="refreshAcc(a.id)">
+                      {{ refreshingId === a.id ? '刷新中...' : '刷新票据' }}
+                    </button>
+                    <button class="u-btn u-btn-danger u-btn-xs" style="margin-left:5px" :disabled="refreshingId === a.id || refreshingAll" @click="askDeleteAcc(a)">
+                      删除
+                    </button>
+                  </td>
+                </tr>
+                <tr v-if="state.accounts.length === 0"><td colspan="8" class="u-empty">暂无 VIP 账号</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Tab 5: 端口与上游 -->
+        <section v-if="tab === 'platforms'" class="u-card">
+          <div class="u-card-head">
+            <div><h3 class="u-title">双端口统一接入与平台路由</h3><p class="u-desc">服务端固定仅监听 2 个端口：:8600 (Web 管理控制台) 与 :8601 (腾讯视频 App / 云视听极光 TV 统一业务入口)</p></div>
+          </div>
+          <div class="u-table-wrap">
+            <table class="u-table">
+              <thead><tr><th>平台</th><th>名称</th><th>开放开关 (APP / TV)</th><th>统一入口与路由前缀 (:8601)</th><th>TV 上游</th><th>App 上游</th></tr></thead>
+              <tbody>
+                <tr v-for="p in state.platforms" :key="p.id">
+                  <td><code>{{ p.id }}</code></td>
+                  <td style="font-weight:600;white-space:nowrap">{{ p.name }}</td>
+                  <td style="white-space:nowrap">
+                    <div style="display:flex;align-items:center;gap:10px">
+                      <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer">
+                        <span>APP</span>
+                        <button type="button" class="u-switch" :class="{ on: !isRouteDisabled(p.id, 'app') }" @click="toggleRouteAccess(p.id, 'app')"><span class="u-switch-thumb"></span></button>
+                      </label>
+                      <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer">
+                        <span>TV</span>
+                        <button type="button" class="u-switch" :class="{ on: !isRouteDisabled(p.id, 'tv') }" @click="toggleRouteAccess(p.id, 'tv')"><span class="u-switch-thumb"></span></button>
+                      </label>
+                    </div>
+                  </td>
+                  <td><code>{{ JSON.stringify(p.routes || { app: '/_p/' + p.id + '/app/<sub>', tv: '/_p/' + p.id + '/tv/<sub>' }) }}</code></td>
+                  <td><code>{{ JSON.stringify((p.upstreams && p.upstreams.tv) || {}) }}</code></td>
+                  <td><code>{{ JSON.stringify((p.upstreams && p.upstreams.app) || {}) }}</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- 弹窗 1：新建 / 编辑用户与配额矩阵 -->
+  <div v-if="userModal.open" class="u-modal-backdrop" @click.self="userModal.open = false">
+    <div class="u-modal">
+      <div class="u-modal-head">
+        <div>
+          <h3 class="u-title">{{ userModal.id ? '编辑用户与名额：' + userModal.username : '新建多租户用户' }}</h3>
+          <p class="u-desc">按平台 TV / App 精细设置名额，点击 ∞ 即可设为无限绑定</p>
+        </div>
+        <button class="u-btn u-btn-ghost u-btn-icon" @click="userModal.open = false">✕</button>
+      </div>
+      <div class="u-modal-body">
+        <div class="form-grid" style="margin-bottom:14px">
+          <div>
+            <label class="u-label">用户名 *</label>
+            <input class="u-input" v-model="userModal.username" placeholder="2-32 位字符" />
+          </div>
+          <div>
+            <label class="u-label">登录密码 {{ userModal.id ? '（留空不修改）' : '*（至少 6 位）' }}</label>
+            <input class="u-input" type="password" v-model="userModal.password" placeholder="输入密码" />
+          </div>
+          <div>
+            <label class="u-label">到期日期</label>
+            <div style="display:flex;gap:5px">
+              <input class="u-input" type="date" v-model="userModal.expireDate" />
+              <button type="button" class="u-btn u-btn-outline u-btn-xs" @click="setExpireDays(30)">+30天</button>
+              <button type="button" class="u-btn u-btn-outline u-btn-xs" @click="setExpireDays(365)">+1年</button>
+              <button type="button" class="u-btn u-btn-outline u-btn-xs" @click="userModal.expireDate = ''">永久</button>
+            </div>
+          </div>
+          <div>
+            <label class="u-label">用户备注</label>
+            <input class="u-input" v-model="userModal.note" placeholder="如：家里客厅 / 朋友张三" />
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;padding:10px 12px;border-radius:10px;background:var(--ui-surface-subtle);border:1px solid var(--ui-border)">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+            <div style="display:flex;align-items:center;gap:10px">
+              <button type="button" class="u-switch" :class="{ on: userModal.enabled }" @click="userModal.enabled = !userModal.enabled"><span class="u-switch-thumb"></span></button>
+              <span style="font-size:13px;font-weight:500">{{ userModal.enabled ? '账号已启用' : '账号已禁用' }}</span>
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap">
+              <button type="button" class="u-btn u-btn-outline u-btn-xs" @click="batchQuota('tv', 1)">全TV=1</button>
+              <button type="button" class="u-btn u-btn-outline u-btn-xs" @click="batchQuota('tv', 2)">全TV=2</button>
+              <button type="button" class="u-btn u-btn-outline u-btn-xs" @click="batchQuota('app', 1)">全App=1</button>
+              <button type="button" class="u-btn u-btn-outline u-btn-xs" @click="batchQuota('app', 2)">全App=2</button>
+              <button type="button" class="u-btn u-btn-soft u-btn-xs" @click="batchQuota('tv', -1)">全TV ∞</button>
+              <button type="button" class="u-btn u-btn-soft u-btn-xs" @click="batchQuota('app', -1)">全App ∞</button>
+              <button type="button" class="u-btn u-btn-soft u-btn-xs" @click="batchQuota('all', -1)">全部端别 ∞</button>
+              <button type="button" class="u-btn u-btn-ghost u-btn-xs" @click="batchQuota('all', 0)">全清零</button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-top:8px;border-top:1px dashed var(--ui-border)">
+            <span style="font-size:12px;color:var(--ui-text-muted)">批量微调（支持直接手输数字，-1 为无限）：</span>
+            <div style="display:flex;gap:5px;flex-wrap:wrap">
+              <button type="button" class="u-btn u-btn-outline u-btn-xs" @click="batchDelta('tv', 1)">全TV +1</button>
+              <button type="button" class="u-btn u-btn-outline u-btn-xs" @click="batchDelta('tv', -1)">全TV -1</button>
+              <button type="button" class="u-btn u-btn-outline u-btn-xs" @click="batchDelta('app', 1)">全App +1</button>
+              <button type="button" class="u-btn u-btn-outline u-btn-xs" @click="batchDelta('app', -1)">全App -1</button>
+              <button type="button" class="u-btn u-btn-outline u-btn-xs" @click="batchDelta('all', 1)">全部 +1</button>
+              <button type="button" class="u-btn u-btn-outline u-btn-xs" @click="batchDelta('all', -1)">全部 -1</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="u-table-wrap" style="border:1px solid var(--ui-border);border-radius:10px">
+          <table class="u-table">
+            <thead><tr><th>平台</th><th>TV 端名额</th><th>App 端名额</th></tr></thead>
+            <tbody>
+              <tr v-for="p in state.platforms" :key="p.id">
+                <td><strong>{{ p.name }}</strong> <span style="color:var(--ui-text-muted);font-size:12px">({{ p.id }})</span></td>
+                <td>
+                  <div style="display:flex;align-items:center;gap:6px">
+                    <div class="u-stepper">
+                      <button type="button" @click="stepQuota(p.id + ':tv', -1)">−</button>
+                      <input class="q-num-inp" type="text" :value="getQuota(p.id + ':tv') === -1 ? '∞' : getQuota(p.id + ':tv')" @change="setQuotaRaw(p.id + ':tv', $event.target.value)" :style="getQuota(p.id + ':tv') === -1 ? 'color:#8b5cf6' : (getQuota(p.id + ':tv') > 0 ? 'color:var(--ui-primary)' : 'color:var(--ui-text-muted)')" title="可直接输入数字或 -1(无限)" />
+                      <button type="button" @click="stepQuota(p.id + ':tv', 1)">+</button>
+                      <button type="button" :class="{ 'active-inf': getQuota(p.id + ':tv') === -1 }" @click="toggleInf(p.id + ':tv')" title="切换无限额度">∞</button>
+                    </div>
+                    <span v-if="userModal.usedQuotas[p.id + ':tv']" class="u-badge">已用 {{ userModal.usedQuotas[p.id + ':tv'] }}</span>
+                  </div>
+                </td>
+                <td>
+                  <div style="display:flex;align-items:center;gap:6px">
+                    <div class="u-stepper">
+                      <button type="button" @click="stepQuota(p.id + ':app', -1)">−</button>
+                      <input class="q-num-inp" type="text" :value="getQuota(p.id + ':app') === -1 ? '∞' : getQuota(p.id + ':app')" @change="setQuotaRaw(p.id + ':app', $event.target.value)" :style="getQuota(p.id + ':app') === -1 ? 'color:#8b5cf6' : (getQuota(p.id + ':app') > 0 ? 'color:var(--ui-primary)' : 'color:var(--ui-text-muted)')" title="可直接输入数字或 -1(无限)" />
+                      <button type="button" @click="stepQuota(p.id + ':app', 1)">+</button>
+                      <button type="button" :class="{ 'active-inf': getQuota(p.id + ':app') === -1 }" @click="toggleInf(p.id + ':app')" title="切换无限额度">∞</button>
+                    </div>
+                    <span v-if="userModal.usedQuotas[p.id + ':app']" class="u-badge">已用 {{ userModal.usedQuotas[p.id + ':app'] }}</span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="u-modal-foot">
+        <button class="u-btn u-btn-outline" @click="userModal.open = false">取消</button>
+        <button class="u-btn u-btn-primary" :disabled="savingUser" @click="saveUser">{{ savingUser ? '保存中...' : '保存用户与名额' }}</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗 2：编辑设备备注、状态与指派归属用户 -->
+  <div v-if="devModal.open" class="u-modal-backdrop" @click.self="devModal.open = false">
+    <div class="u-modal" style="max-width:460px">
+      <div class="u-modal-head">
+        <div>
+          <h3 class="u-title">编辑设备备注与归属</h3>
+          <p class="u-desc">{{ devModal.id }}</p>
+        </div>
+        <button class="u-btn u-btn-ghost u-btn-icon" @click="devModal.open = false">✕</button>
+      </div>
+      <div class="u-modal-body">
+        <div style="margin-bottom:12px">
+          <label class="u-label">设备备注（最多 40 字）</label>
+          <input class="u-input" v-model="devModal.note" maxlength="40" placeholder="例如：客厅 TCL 电视 / 张三主力机" @keyup.enter="saveDevModal" />
+          <div class="u-qtags" style="margin-top:8px">
+            <span v-for="tag in quickTagsForDev(devModal)" :key="tag" class="u-qtag" @click="devModal.note = tag">{{ tag }}</span>
+          </div>
+        </div>
+        <div style="margin-bottom:12px">
+          <label class="u-label">指派归属用户</label>
+          <select class="u-select" v-model="devModal.ownerUserId" :disabled="devModal.status !== 'ok'">
+            <option value="">{{ devModal.status === 'ok' ? '无归属（管理员白名单）' : '待授权 / 已拉黑状态不绑定归属用户' }}</option>
+            <option v-for="u in state.users" :key="u.id" :value="u.id">{{ u.username }} {{ u.note ? '(' + u.note + ')' : '' }}</option>
+          </select>
+        </div>
+        <div>
+          <label class="u-label">授权状态</label>
+          <div class="u-pills">
+            <button type="button" class="u-pill" :class="{ active: devModal.status === 'ok' }" @click="devModal.status = 'ok'">已授权 (ok)</button>
+            <button type="button" class="u-pill" :class="{ active: devModal.status === 'pending' }" @click="devModal.status = 'pending'; devModal.ownerUserId = ''">待授权 (pending)</button>
+            <button type="button" class="u-pill" :class="{ active: devModal.status === 'blocked' }" @click="devModal.status = 'blocked'; devModal.ownerUserId = ''">已拉黑 (blocked)</button>
+          </div>
+        </div>
+      </div>
+      <div class="u-modal-foot">
+        <button class="u-btn u-btn-outline" @click="devModal.open = false">取消</button>
+        <button class="u-btn u-btn-primary" @click="saveDevModal">保存设备信息</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗 3：修改账号备注名 -->
+  <div v-if="accNoteModal.open" class="u-modal-backdrop" @click.self="accNoteModal.open = false">
+    <div class="u-modal" style="max-width:400px">
+      <div class="u-modal-head">
+        <h3 class="u-title">修改 VIP 账号备注名</h3>
+        <button class="u-btn u-btn-ghost u-btn-icon" @click="accNoteModal.open = false">✕</button>
+      </div>
+      <div class="u-modal-body">
+        <label class="u-label">账号备注名</label>
+        <input class="u-input" v-model="accNoteModal.name" maxlength="40" placeholder="如：主号黄金VIP" @keyup.enter="saveAccNote" />
+      </div>
+      <div class="u-modal-foot">
+        <button class="u-btn u-btn-outline" @click="accNoteModal.open = false">取消</button>
+        <button class="u-btn u-btn-primary" @click="saveAccNote">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗 4：导入 VIP 账号 -->
+  <div v-if="importModal.open" class="u-modal-backdrop" @click.self="importModal.open = false">
+    <div class="u-modal" style="max-width:560px">
+      <div class="u-modal-head">
+        <h3 class="u-title">导入上游 VIP 账号 / 票据</h3>
+        <button class="u-btn u-btn-ghost u-btn-icon" @click="importModal.open = false">✕</button>
+      </div>
+      <div class="u-modal-body">
+        <div class="form-grid" style="margin-bottom:12px">
+          <div>
+            <label class="u-label">平台</label>
+            <select class="u-select" v-model="importModal.platform">
+              <option v-for="p in state.platforms" :key="p.id" :value="p.id">{{ p.name }} ({{ p.id }})</option>
+            </select>
+          </div>
+          <div>
+            <label class="u-label">适用端别</label>
+            <select class="u-select" v-model="importModal.clientScope">
+              <option value="both">both (双端通用)</option>
+              <option value="tv">tv</option>
+              <option value="app">app</option>
+            </select>
+          </div>
+          <div><label class="u-label">备注名</label><input class="u-input" v-model="importModal.name" placeholder="主账号" /></div>
+          <div><label class="u-label">UID</label><input class="u-input" v-model="importModal.uid" placeholder="可选" /></div>
+        </div>
+        <div style="margin-bottom:12px"><label class="u-label">Cookie</label><textarea class="u-textarea" rows="3" v-model="importModal.cookie" placeholder="粘贴 Cookie 字符串"></textarea></div>
+        <div><label class="u-label">扩展票据 JSON（可选）</label><textarea class="u-textarea" rows="3" v-model="importModal.tokensText" placeholder='{"v_vurefresh":"..."}'></textarea></div>
+      </div>
+      <div class="u-modal-foot">
+        <button class="u-btn u-btn-outline" @click="importModal.open = false">取消</button>
+        <button class="u-btn u-btn-primary" @click="submitImport">确认导入</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗 5：统一二次确认框（零浏览器原生 confirm） -->
+  <div v-if="confirmModal.open" class="u-modal-backdrop" @click.self="confirmModal.open = false">
+    <div class="u-modal" style="max-width:400px">
+      <div class="u-modal-head">
+        <h3 class="u-title">{{ confirmModal.title }}</h3>
+        <button class="u-btn u-btn-ghost u-btn-icon" @click="confirmModal.open = false">✕</button>
+      </div>
+      <div class="u-modal-body" style="color:var(--ui-text-secondary)">{{ confirmModal.message }}</div>
+      <div class="u-modal-foot">
+        <button class="u-btn u-btn-outline" @click="confirmModal.open = false">取消</button>
+        <button class="u-btn u-btn-danger-solid" @click="runConfirm">{{ confirmModal.okText || '确认' }}</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/assets/vue.global.prod.js"></script>
+<script>
+const { createApp, ref, reactive, computed, onMounted } = Vue;
+
+createApp({
+  setup() {
+    const dark = ref(localStorage.getItem('relay_theme') === 'dark');
+    const applyTheme = () => document.documentElement.classList.toggle('dark', dark.value);
+    const toggleDark = () => { dark.value = !dark.value; localStorage.setItem('relay_theme', dark.value ? 'dark' : 'light'); applyTheme(); };
+    applyTheme();
+
+    const authed = ref(false);
+    const loginPwd = ref('');
+    const loggingIn = ref(false);
+    const loading = ref(false);
+    const mobileMenu = ref(false);
+    const tab = ref('users');
+    const toasts = ref([]);
+    const notify = (msg, err = false) => {
+      const id = Date.now() + Math.random();
+      toasts.value.push({ id, msg, err });
+      setTimeout(() => { toasts.value = toasts.value.filter(x => x.id !== id); }, 2800);
+    };
+    const copyText = async (txt) => {
+      if (!txt) return;
+      try { await navigator.clipboard.writeText(txt); notify('已复制：' + txt); }
+      catch { notify('复制失败', true); }
+    };
+
+    const state = reactive({
+      platforms: [], accounts: [], users: [], devices: [],
+      disabledRoutes: {}, disabledOs: {},
+      enforceDeviceAuth: false, pendingMatchMode: 'exact_ip', pendingWindowMin: 15,
+      shareMode: 'stealth', qualityMode: '4k', autoApprove: false, cacheOn: true,
+    });
+    const formSettings = reactive({
+      enforceDeviceAuth: false, pendingMatchMode: 'exact_ip', pendingWindowMin: 15,
+      shareMode: 'stealth', qualityMode: '4k', autoApprove: false, cacheOn: true,
+    });
+    const savingSettings = ref(false);
+    const refreshingId = ref('');
+    const refreshingAll = ref(false);
+    const daysLeft = (ms) => ms > 0 ? Math.ceil((ms - Date.now()) / 86400000) : 0;
+
+    const userSearch = ref('');
+    const selectedUserIds = ref([]);
+    const selectedAccIds = ref([]);
+    const expandedUsers = reactive({});
+    const osAccessItems = [
+      { key: 'android', label: 'Android (手机 / 平板)', desc: '拦截所有 Android 手机与平板端 App 流量（不影响 Android TV）' },
+      { key: 'android_tv', label: 'Android TV (电视 / 盒子)', desc: '拦截所有 Android TV 电视版与机顶盒流量（如云视听极光）' },
+      { key: 'harmony', label: '鸿蒙 HarmonyOS (手机 / 平板)', desc: '拦截所有纯血鸿蒙手机/平板端应用流量' },
+      { key: 'harmony_tv', label: '鸿蒙 TV', desc: '拦截鸿蒙智慧屏 / TV 端应用流量' },
+      { key: 'ios', label: 'iOS / iPadOS / tvOS', desc: '拦截苹果全系移动与电视端流量' },
+      { key: 'pc', label: 'PC / Web / 其他', desc: '拦截桌面浏览器、桌面端及其他未归类 UA 流量' },
+    ];
+    const devStatus = ref('');
+    const devPlatFilter = ref('');
+    const devOSFilter = ref('');
+    const devSearch = ref('');
+    const selectedDevIds = ref([]);
+    const batchAssignUserId = ref('');
+
+    const userModal = reactive({ open: false, id: '', username: '', password: '', enabled: true, expireDate: '', note: '', quotas: {}, usedQuotas: {} });
+    const savingUser = ref(false);
+    const devModal = reactive({ open: false, id: '', note: '', ownerUserId: '', status: 'ok', osType: '', clientType: 'app' });
+    const accNoteModal = reactive({ open: false, id: '', name: '' });
+    const importModal = reactive({ open: false, platform: 'txsp', clientScope: 'both', name: '', uid: '', cookie: '', tokensText: '' });
+    const confirmModal = reactive({ open: false, title: '', message: '', okText: '确认', onOk: null });
+
+    const tabTitle = computed(() => ({
+      users: '用户与名额管理', devices: '全部设备监控', access: '访问控制与禁入开关', settings: '公网门控策略',
+      accounts: 'VIP 账号池', platforms: '端口与上游映射'
+    }[tab.value] || '控制台'));
+
+    const pendingCount = computed(() => state.devices.filter(d => d.status === 'pending').length);
+    const okDevCount = computed(() => state.devices.filter(d => d.status === 'ok').length);
+    const blockedDevCount = computed(() => state.devices.filter(d => d.status === 'blocked').length);
+    const harmonyDevCount = computed(() => state.devices.filter(d => String(d.osType || '').includes('鸿蒙') || String(d.id || '').toLowerCase().includes('hm_')).length);
+    const validAccCount = computed(() => state.accounts.filter(a => a.valid && !a.disabled).length);
+    const disabledAccessCount = computed(() => {
+      const rCnt = Object.values(state.disabledRoutes || {}).filter(Boolean).length;
+      const oCnt = Object.values(state.disabledOs || {}).filter(Boolean).length;
+      return rCnt + oCnt;
+    });
+    const isRouteDisabled = (plat, ct) => !!(state.disabledRoutes && state.disabledRoutes[plat + ':' + ct]);
+
+    const platName = (id) => { const p = state.platforms.find(x => x.id === id); return p ? p.name : (id || '-'); };
+    const fmtQuotaLabel = (qk) => { const [p, c] = String(qk).split(':'); return platName(p) + ' ' + (c || '').toUpperCase(); };
+    const isExpired = (u) => u.expiresAt > 0 && Date.now() > u.expiresAt;
+    const fmtDate = (ms) => new Date(ms).toLocaleDateString('zh-CN');
+    const fmtTime = (ms) => ms ? new Date(ms).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-';
+
+    const filteredUsers = computed(() => {
+      const kw = userSearch.value.trim().toLowerCase();
+      if (!kw) return state.users;
+      return state.users.filter(u => (u.username + ' ' + (u.note || '') + ' ' + u.id).toLowerCase().includes(kw));
+    });
+    const devicesOfUser = (uid) => state.devices.filter(d => d.ownerUserId === uid && d.status === 'ok');
+    const toggleExpandUser = (uid) => { expandedUsers[uid] = !expandedUsers[uid]; };
+
+    const matchOSFilter = (osType, filterVal) => {
+      if (!filterVal) return true;
+      const os = String(osType || '').trim();
+      const low = os.toLowerCase();
+      if (filterVal === 'harmony_all') return os.includes('鸿蒙') || low.includes('harmony');
+      if (filterVal === '鸿蒙 HarmonyOS') return os === '鸿蒙 HarmonyOS';
+      if (filterVal === '鸿蒙 TV') return os === '鸿蒙 TV';
+      if (filterVal === 'Android TV') return os === 'Android TV';
+      if (filterVal === 'Android') return os === 'Android';
+      if (filterVal === 'iOS_all') return os === 'iOS' || os === 'iPadOS' || os === 'tvOS' || low.includes('ios') || low.includes('ipad');
+      if (filterVal === 'PC_all') return os.includes('PC') || os.includes('Web') || low.includes('mac') || low.includes('win') || low.includes('linux');
+      return os.includes(filterVal);
+    };
+
+    const quickTagsForDev = (d) => {
+      const os = String((d && d.osType) || '').toLowerCase();
+      if ((d && d.clientType) === 'tv' || os.includes('tv')) return ['客厅电视', '卧室电视', '书房电视'];
+      if (os.includes('鸿蒙') || os.includes('harmony')) return ['我的鸿蒙手机', '华为平板', '备用鸿蒙'];
+      if (os.includes('ios') || os.includes('ipad')) return ['主力 iPhone', '我的 iPad'];
+      return ['主力安卓手机', '安卓平板', '备用手机'];
+    };
+
+    const filteredDevices = computed(() => {
+      const kw = devSearch.value.trim().toLowerCase();
+      return state.devices.filter(d => {
+        if (devStatus.value && d.status !== devStatus.value) return false;
+        if (devPlatFilter.value && d.platform !== devPlatFilter.value) return false;
+        if (devOSFilter.value && !matchOSFilter(d.osType, devOSFilter.value)) return false;
+        if (kw) {
+          const hay = [d.id, d.ip, d.publicIp, d.lanIp, d.osType, d.model, d.platform, d.clientType, d.ownerUsername, d.note, d.ua].join(' ').toLowerCase();
+          if (!hay.includes(kw)) return false;
+        }
+        return true;
+      });
+    });
+    const weakDevCount = computed(() => state.devices.filter(d => String(d.id || '').startsWith('weak:')).length);
+    const allFilteredSelected = computed(() => {
+      if (filteredDevices.value.length === 0) return false;
+      const set = new Set(selectedDevIds.value);
+      return filteredDevices.value.every(d => set.has(d.id));
+    });
+    const toggleSelectAllFiltered = () => {
+      if (allFilteredSelected.value) {
+        const drop = new Set(filteredDevices.value.map(d => d.id));
+        selectedDevIds.value = selectedDevIds.value.filter(id => !drop.has(id));
+      } else {
+        const set = new Set(selectedDevIds.value);
+        filteredDevices.value.forEach(d => set.add(d.id));
+        selectedDevIds.value = Array.from(set);
+      }
+    };
+    const selectAllWeak = () => {
+      selectedDevIds.value = state.devices.filter(d => String(d.id || '').startsWith('weak:')).map(d => d.id);
+      notify(`已选中 ${selectedDevIds.value.length} 台 weak 弱指纹设备`);
+    };
+    const purgeWeakDevices = async () => {
+      const r = await fetch('/relay-api/device/purge-weak', { method: 'POST' });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) { notify(d.error || '清理弱指纹失败', true); return; }
+      notify(`已清理 ${d.removed || 0} 条弱指纹记录`);
+      await loadState(false);
+    };
+    const devKindLabel = (d) => {
+      const id = String(d.id || '').toLowerCase();
+      if (id.startsWith('weak:')) return '弱指纹';
+      if (d.devKind === 'harmony_hw' || id.includes('hm_')) return '鸿蒙恒定ID';
+      if (d.devKind === 'client_hw' || id.includes('x-relay-device:')) return '恒定硬件ID';
+      return '';
+    };
+    const devKindClass = (d) => {
+      const id = String(d.id || '').toLowerCase();
+      if (id.startsWith('weak:')) return 'u-badge-rose';
+      if (d.devKind === 'harmony_hw' || id.includes('hm_')) return 'u-badge-amber';
+      return 'u-badge-emerald';
+    };
+    const osBadgeClass = (os) => {
+      const s = String(os || '').toLowerCase();
+      if (s.includes('鸿蒙') || s.includes('harmony')) return 'u-badge-amber';
+      if (s.includes('ios') || s.includes('ipad') || s.includes('tvos')) return 'u-badge-violet';
+      if (s.includes('tv')) return 'u-badge-sky';
+      if (s.includes('android')) return 'u-badge-emerald';
+      return '';
+    };
+    const runBatch = async (action) => {
+      if (selectedDevIds.value.length === 0) return;
+      const r = await fetch('/relay-api/device/batch', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: selectedDevIds.value, action, ownerUserId: batchAssignUserId.value })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) { notify(d.error || '批量操作失败', true); return; }
+      selectedDevIds.value = [];
+      notify(`批量操作成功，共影响 ${d.affected || 0} 台设备`);
+      await loadState(false);
+    };
+    const askBatchDelete = () => {
+      const cnt = selectedDevIds.value.length;
+      if (cnt === 0) return;
+      askConfirm('批量删除设备', `确认永久删除已选中的 ${cnt} 台设备记录？`, `删除 ${cnt} 台`, async () => {
+        await runBatch('delete');
+      });
+    };
+
+    const goTab = (name) => { tab.value = name; mobileMenu.value = false; };
+
+    const loadState = async (showTip = false) => {
+      loading.value = true;
+      try {
+        const r = await fetch('/relay-api/state', { cache: 'no-store' });
+        if (!r.ok) { authed.value = false; return; }
+        const d = await r.json();
+        authed.value = true;
+        state.platforms = d.platforms || [];
+        state.accounts = d.accounts || [];
+        state.users = d.users || [];
+        state.devices = d.devices || [];
+        state.disabledRoutes = d.disabledRoutes || {};
+        state.disabledOs = d.disabledOs || {};
+        const aliveIds = new Set(state.devices.map(x => x.id));
+        if (selectedDevIds.value.length > 0) {
+          selectedDevIds.value = selectedDevIds.value.filter(id => aliveIds.has(id));
+        }
+        const aliveUsers = new Set(state.users.map(x => x.id));
+        if (selectedUserIds.value.length > 0) {
+          selectedUserIds.value = selectedUserIds.value.filter(id => aliveUsers.has(id));
+        }
+        const aliveAccs = new Set(state.accounts.map(x => x.id));
+        if (selectedAccIds.value.length > 0) {
+          selectedAccIds.value = selectedAccIds.value.filter(id => aliveAccs.has(id));
+        }
+        state.enforceDeviceAuth = !!d.enforceDeviceAuth;
+        state.pendingMatchMode = d.pendingMatchMode || 'exact_ip';
+        state.pendingWindowMin = d.pendingWindowMin || 15;
+        state.shareMode = d.shareMode || 'stealth';
+        state.qualityMode = d.qualityMode || '4k';
+        state.autoApprove = !!d.autoApprove;
+        state.cacheOn = !!d.cacheOn;
+        Object.assign(formSettings, {
+          enforceDeviceAuth: state.enforceDeviceAuth, pendingMatchMode: state.pendingMatchMode,
+          pendingWindowMin: state.pendingWindowMin, shareMode: state.shareMode,
+          qualityMode: state.qualityMode, autoApprove: state.autoApprove, cacheOn: state.cacheOn,
+        });
+        if (showTip) notify('已同步最新状态');
+      } finally { loading.value = false; }
+    };
+
+    const doLogin = async () => {
+      if (!loginPwd.value) { notify('请输入管理员密码', true); return; }
+      loggingIn.value = true;
+      try {
+        const r = await fetch('/relay-api/login', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: loginPwd.value })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.ok) { notify(d.error || '密码错误', true); return; }
+        loginPwd.value = '';
+        await loadState(false);
+        notify('欢迎回来，管理员');
+      } finally { loggingIn.value = false; }
+    };
+    const doLogout = async () => { await fetch('/relay-api/logout', { method: 'POST' }); authed.value = false; notify('已退出登录'); };
+
+    const openUserModal = (u) => {
+      userModal.id = u ? u.id : '';
+      userModal.username = u ? u.username : '';
+      userModal.password = '';
+      userModal.enabled = u ? !!u.enabled : true;
+      userModal.note = u ? (u.note || '') : '';
+      if (u && u.expiresAt > 0) {
+        const dt = new Date(u.expiresAt);
+        userModal.expireDate = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+      } else userModal.expireDate = '';
+      userModal.quotas = Object.assign({}, (u && u.quotas) || {});
+      userModal.usedQuotas = Object.assign({}, (u && u.usedQuotas) || {});
+      userModal.open = true;
+    };
+    const setExpireDays = (days) => {
+      const dt = new Date(Date.now() + days * 86400000);
+      userModal.expireDate = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+    };
+    const getQuota = (k) => Number(userModal.quotas[k] || 0);
+    const stepQuota = (k, delta) => {
+      const cur = getQuota(k);
+      if (cur === -1) { userModal.quotas[k] = delta > 0 ? 1 : 0; return; }
+      const next = Math.max(0, cur + delta);
+      if (next === 0) delete userModal.quotas[k]; else userModal.quotas[k] = next;
+    };
+    const toggleInf = (k) => { if (getQuota(k) === -1) delete userModal.quotas[k]; else userModal.quotas[k] = -1; };
+    const setQuotaRaw = (k, raw) => {
+      const s = String(raw || '').trim();
+      if (s === '∞' || s === '-1' || s.toLowerCase() === 'inf') { userModal.quotas[k] = -1; return; }
+      const n = parseInt(s, 10);
+      if (isNaN(n) || n <= 0) delete userModal.quotas[k];
+      else userModal.quotas[k] = n;
+    };
+    const batchDelta = (scope, delta) => {
+      state.platforms.forEach(p => {
+        if (scope === 'all' || scope === 'tv') stepQuota(p.id + ':tv', delta);
+        if (scope === 'all' || scope === 'app') stepQuota(p.id + ':app', delta);
+      });
+    };
+    const batchQuota = (scope, val) => {
+      state.platforms.forEach(p => {
+        if (scope === 'all' || scope === 'tv') { if (val === 0) delete userModal.quotas[p.id + ':tv']; else userModal.quotas[p.id + ':tv'] = val; }
+        if (scope === 'all' || scope === 'app') { if (val === 0) delete userModal.quotas[p.id + ':app']; else userModal.quotas[p.id + ':app'] = val; }
+      });
+    };
+    const saveUser = async () => {
+      savingUser.value = true;
+      try {
+        const expiresAt = userModal.expireDate ? new Date(userModal.expireDate + 'T23:59:59').getTime() : 0;
+        const r = await fetch('/relay-api/admin/user/upsert', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: userModal.id, username: userModal.username.trim(), password: userModal.password,
+            enabled: userModal.enabled, expiresAt, note: userModal.note.trim(), quotas: userModal.quotas
+          })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.ok) { notify(d.error || '保存失败', true); return; }
+        userModal.open = false;
+        notify('用户与名额已保存');
+        await loadState(false);
+      } finally { savingUser.value = false; }
+    };
+
+    const askConfirm = (title, message, okText, onOk) => {
+      confirmModal.title = title; confirmModal.message = message; confirmModal.okText = okText; confirmModal.onOk = onOk; confirmModal.open = true;
+    };
+    const runConfirm = async () => {
+      const fn = confirmModal.onOk;
+      confirmModal.open = false;
+      if (fn) await fn();
+    };
+    const allFilteredUsersSelected = computed(() => {
+      if (filteredUsers.value.length === 0) return false;
+      const set = new Set(selectedUserIds.value);
+      return filteredUsers.value.every(u => set.has(u.id));
+    });
+    const toggleSelectAllUsers = () => {
+      if (allFilteredUsersSelected.value) {
+        const drop = new Set(filteredUsers.value.map(u => u.id));
+        selectedUserIds.value = selectedUserIds.value.filter(id => !drop.has(id));
+      } else {
+        const set = new Set(selectedUserIds.value);
+        filteredUsers.value.forEach(u => set.add(u.id));
+        selectedUserIds.value = Array.from(set);
+      }
+    };
+    const toggleUserEnabled = async (u) => {
+      const action = u.enabled ? 'disable' : 'enable';
+      const r = await fetch('/relay-api/admin/user/batch', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: [u.id], action })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) { notify(d.error || '操作失败', true); return; }
+      notify(action === 'enable' ? `已启用用户「${u.username}」` : `已禁用用户「${u.username}」并踢出会话`);
+      await loadState(false);
+    };
+    const runUserBatch = async (action) => {
+      if (selectedUserIds.value.length === 0) return;
+      const r = await fetch('/relay-api/admin/user/batch', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: selectedUserIds.value, action })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) { notify(d.error || '批量操作失败', true); return; }
+      selectedUserIds.value = [];
+      const labelMap = { enable: '批量启用', disable: '批量禁用', delete: '批量删除' };
+      notify(`${labelMap[action] || '操作'}成功，影响 ${d.affected || 0} 个用户`);
+      await loadState(false);
+    };
+    const askUserBatchDelete = () => {
+      const cnt = selectedUserIds.value.length;
+      if (cnt === 0) return;
+      askConfirm('批量删除用户', `确认删除已选中的 ${cnt} 个用户？其名下所有设备将同步回收并停止 VIP 放行。`, `删除 ${cnt} 个`, async () => {
+        await runUserBatch('delete');
+      });
+    };
+
+    const allAccsSelected = computed(() => {
+      if (state.accounts.length === 0) return false;
+      const set = new Set(selectedAccIds.value);
+      return state.accounts.every(a => set.has(a.id));
+    });
+    const toggleSelectAllAccs = () => {
+      if (allAccsSelected.value) {
+        selectedAccIds.value = [];
+      } else {
+        selectedAccIds.value = state.accounts.map(a => a.id);
+      }
+    };
+    const toggleAccDisabled = async (a) => {
+      const nextDisabled = !a.disabled;
+      const r = await fetch('/relay-api/account/toggle', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: a.id, disabled: nextDisabled })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) { notify(d.error || '操作失败', true); return; }
+      notify(nextDisabled ? `已禁用账号「${a.name || a.uid || a.id}」` : `已启用账号「${a.name || a.uid || a.id}」`);
+      await loadState(false);
+    };
+    const runAccBatch = async (action) => {
+      if (selectedAccIds.value.length === 0) return;
+      const r = await fetch('/relay-api/account/batch', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: selectedAccIds.value, action })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) { notify(d.error || '批量操作失败', true); return; }
+      selectedAccIds.value = [];
+      const labelMap = { enable: '批量启用', disable: '批量禁用', delete: '批量删除' };
+      notify(`${labelMap[action] || '操作'}成功，影响 ${d.affected || 0} 个 VIP 账号`);
+      await loadState(false);
+    };
+    const askAccBatchDelete = () => {
+      const cnt = selectedAccIds.value.length;
+      if (cnt === 0) return;
+      askConfirm('批量删除 VIP 账号', `确认从账号池移除已选中的 ${cnt} 个 VIP 账号？`, `删除 ${cnt} 个`, async () => {
+        await runAccBatch('delete');
+      });
+    };
+
+    const updateAccess = async (payload, tip) => {
+      const r = await fetch('/relay-api/access/update', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) { notify(d.error || '更新访问控制失败', true); return; }
+      if (tip) notify(tip);
+      await loadState(false);
+    };
+    const toggleOSAccess = async (osKey) => {
+      const nextDisabled = !state.disabledOs[osKey];
+      const item = osAccessItems.find(x => x.key === osKey);
+      const label = item ? item.label : osKey;
+      await updateAccess({ setOs: { [osKey]: nextDisabled } }, nextDisabled ? `已全局禁用 ${label}` : `已开放 ${label}`);
+    };
+    const setAllOS = async (disableAll) => {
+      const map = {};
+      osAccessItems.forEach(x => { map[x.key] = disableAll; });
+      await updateAccess({ setOs: map }, disableAll ? '已禁用全部操作系统' : '已开放全部操作系统');
+    };
+    const toggleRouteAccess = async (plat, ct) => {
+      const k = plat + ':' + ct;
+      const nextDisabled = !isRouteDisabled(plat, ct);
+      await updateAccess({ setRoutes: { [k]: nextDisabled } }, `${platName(plat)} ${ct.toUpperCase()} 端${nextDisabled ? '已禁用' : '已开放'}`);
+    };
+    const setPlatformBoth = async (plat, disable) => {
+      await updateAccess({ setRoutes: { [plat + ':app']: disable, [plat + ':tv']: disable } }, `${platName(plat)} 全端${disable ? '已禁用' : '已开放'}`);
+    };
+    const batchAccessRoutes = async (scope, disable) => {
+      const setRoutes = {};
+      state.platforms.forEach(p => {
+        if (scope === 'all' || scope === 'app') setRoutes[p.id + ':app'] = disable;
+        if (scope === 'all' || scope === 'tv') setRoutes[p.id + ':tv'] = disable;
+      });
+      await updateAccess({ setRoutes }, disable ? '已批量禁用对应平台端别' : '已批量开放对应平台端别');
+    };
+
+    const askDeleteUser = (u) => {
+      askConfirm('删除用户', `确认删除用户「${u.username}」？其名下已绑定的所有设备将同步回收并停止 VIP 放行。`, '确认删除', async () => {
+        const r = await fetch('/relay-api/admin/user/delete', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: u.id })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.ok) { notify(d.error || '删除失败', true); return; }
+        notify('已删除用户并回收其设备');
+        await loadState(false);
+      });
+    };
+
+    const openDevModal = (d) => {
+      devModal.id = d.id;
+      devModal.note = d.note || '';
+      devModal.status = d.status || 'ok';
+      devModal.ownerUserId = devModal.status === 'ok' ? (d.ownerUserId || '') : '';
+      devModal.osType = d.osType || '';
+      devModal.clientType = d.clientType || 'app';
+      devModal.open = true;
+    };
+    const saveDevModal = async () => {
+      const ownerId = devModal.status === 'ok' ? devModal.ownerUserId : '';
+      const r = await fetch('/relay-api/device/status', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: devModal.id, status: devModal.status, ownerUserId: ownerId, note: devModal.note })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) { notify(d.error || '保存失败', true); return; }
+      devModal.open = false;
+      notify('设备备注与归属已保存');
+      await loadState(false);
+    };
+    const setDev = async (id, status, unbind) => {
+      const r = await fetch('/relay-api/device/status', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, status, unbind })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) { notify(d.error || '设备状态更新失败', true); return; }
+      notify('设备状态已更新');
+      await loadState(false);
+    };
+    const askDeleteDev = (d) => {
+      askConfirm('删除设备记录', `确认删除设备 ${d.note || d.id}？`, '删除', async () => {
+        const r = await fetch('/relay-api/device/delete', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: d.id })
+        });
+        const res = await r.json().catch(() => ({}));
+        if (!r.ok || !res.ok) { notify(res.error || '删除设备失败', true); return; }
+        selectedDevIds.value = selectedDevIds.value.filter(x => x !== d.id);
+        notify('已删除设备记录');
+        await loadState(false);
+      });
+    };
+
+    const openAccNoteModal = (a) => { accNoteModal.id = a.id; accNoteModal.name = a.name || ''; accNoteModal.open = true; };
+    const saveAccNote = async () => {
+      const r = await fetch('/relay-api/account/note', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: accNoteModal.id, name: accNoteModal.name })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) { notify(d.error || '保存失败', true); return; }
+      accNoteModal.open = false;
+      notify('账号备注已更新');
+      await loadState(false);
+    };
+    const askDeleteAcc = (a) => {
+      const label = `${platName(a.platform)} (${a.name || a.uid || a.id})`;
+      askConfirm('删除 VIP 账号', `确认从账号池移除「${label}」？`, '确认删除', async () => {
+        const r = await fetch('/relay-api/account/delete', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: a.id })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.ok) { notify(d.error || '删除账号失败', true); return; }
+        notify('已删除该 VIP 账号');
+        await loadState(false);
+      });
+    };
+
+    const saveSettings = async () => {
+      savingSettings.value = true;
+      try {
+        const r = await fetch('/relay-api/settings', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(formSettings)
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.ok) { notify(d.error || '保存失败', true); return; }
+        notify('全局策略已保存生效');
+        await loadState(false);
+      } finally { savingSettings.value = false; }
+    };
+
+    const openImportModal = () => {
+      importModal.platform = (state.platforms[0] && state.platforms[0].id) || 'txsp';
+      importModal.clientScope = 'both'; importModal.name = ''; importModal.uid = ''; importModal.cookie = ''; importModal.tokensText = '';
+      importModal.open = true;
+    };
+    const submitImport = async () => {
+      let tokens = {};
+      if (importModal.tokensText.trim()) {
+        try { tokens = JSON.parse(importModal.tokensText); } catch { notify('扩展票据 JSON 格式错误', true); return; }
+      }
+      const r = await fetch('/relay-api/account/import', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          platform: importModal.platform, clientScope: importModal.clientScope,
+          name: importModal.name, uid: importModal.uid, cookie: importModal.cookie, tokens, vip: true
+        })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) { notify(d.error || '导入失败', true); return; }
+      importModal.open = false;
+      notify('账号导入成功');
+      await loadState(false);
+    };
+    const refreshAcc = async (id) => {
+      refreshingId.value = id;
+      try {
+        const r = await fetch('/relay-api/account/refresh', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id })
+        });
+        const d = await r.json().catch(() => ({}));
+        notify((d.ok ? '刷新成功：' : '刷新失败：') + (d.message || d.error || ''), !d.ok);
+        await loadState(false);
+      } finally { refreshingId.value = ''; }
+    };
+    const refreshAllAccs = async () => {
+      refreshingAll.value = true;
+      let okCnt = 0;
+      try {
+        for (const a of state.accounts) {
+          const r = await fetch('/relay-api/account/refresh', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: a.id })
+          });
+          const d = await r.json().catch(() => ({}));
+          if (d.ok) okCnt++;
+        }
+        notify(`批量刷新完成：${okCnt} / ${state.accounts.length} 成功`);
+        await loadState(false);
+      } finally { refreshingAll.value = false; }
+    };
+
+    onMounted(() => loadState(false));
+
+    return {
+      dark, toggleDark, authed, loginPwd, loggingIn, loading, mobileMenu, tab, tabTitle, toasts, copyText,
+      state, formSettings, savingSettings, refreshingId,
+      userSearch, selectedUserIds, allFilteredUsersSelected, toggleSelectAllUsers, toggleUserEnabled, runUserBatch, askUserBatchDelete,
+      selectedAccIds, allAccsSelected, toggleSelectAllAccs, toggleAccDisabled, runAccBatch, askAccBatchDelete,
+      osAccessItems, disabledAccessCount, isRouteDisabled, toggleOSAccess, setAllOS, toggleRouteAccess, setPlatformBoth, batchAccessRoutes,
+      expandedUsers, devicesOfUser, toggleExpandUser, devStatus, devPlatFilter, devOSFilter, devSearch,
+      selectedDevIds, batchAssignUserId, weakDevCount, harmonyDevCount, allFilteredSelected, toggleSelectAllFiltered, selectAllWeak, purgeWeakDevices, devKindLabel, devKindClass, osBadgeClass, runBatch, askBatchDelete,
+      pendingCount, okDevCount, blockedDevCount, validAccCount,
+      filteredUsers, filteredDevices, platName, fmtQuotaLabel, isExpired, fmtDate, fmtTime,
+      goTab, loadState, doLogin, doLogout,
+      userModal, savingUser, openUserModal, setExpireDays, getQuota, stepQuota, toggleInf, setQuotaRaw, batchQuota, batchDelta, saveUser, askDeleteUser,
+      devModal, openDevModal, saveDevModal, setDev, askDeleteDev, quickTagsForDev,
+      accNoteModal, openAccNoteModal, saveAccNote, askDeleteAcc,
+      saveSettings, importModal, openImportModal, submitImport, refreshAcc, refreshAllAccs, refreshingAll, daysLeft,
+      confirmModal, runConfirm
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
