@@ -39,8 +39,8 @@ func main() {
 	if adminPort <= 0 {
 		adminPort = 8600
 	}
-	if relayPort <= 0 || relayPort == adminPort {
-		log.Fatalf("invalid dual-port config: adminPort=%d relayPort=%d (must be distinct positive ports)", adminPort, relayPort)
+	if relayPort <= 0 {
+		relayPort = adminPort
 	}
 
 	st, err := store.New(dataFile)
@@ -67,49 +67,73 @@ func main() {
 	var servers []*http.Server
 	var wg sync.WaitGroup
 
-	// 1. Web 管理与控制台端口 (:8600)
-	adminAddr := fmt.Sprintf("%s:%d", bind, adminPort)
-	adminLn, err := net.Listen("tcp", adminAddr)
-	if err != nil {
-		log.Fatalf("listen admin %s failed: %v", adminAddr, err)
-	}
-	adminSrv := &http.Server{
-		Handler:           eng,
-		ReadHeaderTimeout: 10 * time.Second,
-		IdleTimeout:       60 * time.Second,
-	}
-	servers = append(servers, adminSrv)
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		if err := adminSrv.Serve(adminLn); err != nil && err != http.ErrServerClosed {
-			log.Printf("[err] serve admin %s: %v", adminLn.Addr(), err)
-		}
-	}()
-
-	// 2. 全平台 App/TV 统一业务端口 (:8601，同时支持 HTTP/1.1 与 h2c)
-	relayAddr := fmt.Sprintf("%s:%d", bind, relayPort)
-	relayLn, err := net.Listen("tcp", relayAddr)
-	if err != nil {
-		log.Fatalf("listen relay %s failed: %v", relayAddr, err)
-	}
+	// 单端口模式：ADMIN_PORT == RELAY_PORT 时合并到一个 listener（Render / 单端口平台用）
+	singlePort := adminPort == relayPort
 	protos := new(http.Protocols)
 	protos.SetHTTP1(true)
 	protos.SetUnencryptedHTTP2(true)
-	relaySrv := &http.Server{
-		Handler:           relayHandler,
-		Protocols:         protos,
-		ReadHeaderTimeout: 10 * time.Second,
-		IdleTimeout:       60 * time.Second,
-	}
-	servers = append(servers, relaySrv)
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		if err := relaySrv.Serve(relayLn); err != nil && err != http.ErrServerClosed {
-			log.Printf("[err] serve relay %s: %v", relayLn.Addr(), err)
+	if singlePort {
+		addr := fmt.Sprintf("%s:%d", bind, adminPort)
+		ln, err := net.Listen("tcp", addr)
+		if err != nil {
+			log.Fatalf("listen %s failed: %v", addr, err)
 		}
-	}()
+		srv := &http.Server{
+			Handler:           eng,
+			Protocols:         protos,
+			ReadHeaderTimeout: 10 * time.Second,
+			IdleTimeout:       60 * time.Second,
+		}
+		servers = append(servers, srv)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
+				log.Printf("[err] serve %s: %v", ln.Addr(), err)
+			}
+		}()
+	} else {
+		// 1. Web 管理与控制台端口 (:8600)
+		adminAddr := fmt.Sprintf("%s:%d", bind, adminPort)
+		adminLn, err := net.Listen("tcp", adminAddr)
+		if err != nil {
+			log.Fatalf("listen admin %s failed: %v", adminAddr, err)
+		}
+		adminSrv := &http.Server{
+			Handler:           eng,
+			ReadHeaderTimeout: 10 * time.Second,
+			IdleTimeout:       60 * time.Second,
+		}
+		servers = append(servers, adminSrv)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := adminSrv.Serve(adminLn); err != nil && err != http.ErrServerClosed {
+				log.Printf("[err] serve admin %s: %v", adminLn.Addr(), err)
+			}
+		}()
+
+		// 2. 全平台 App/TV 统一业务端口 (:8601，同时支持 HTTP/1.1 与 h2c)
+		relayAddr := fmt.Sprintf("%s:%d", bind, relayPort)
+		relayLn, err := net.Listen("tcp", relayAddr)
+		if err != nil {
+			log.Fatalf("listen relay %s failed: %v", relayAddr, err)
+		}
+		relaySrv := &http.Server{
+			Handler:           relayHandler,
+			Protocols:         protos,
+			ReadHeaderTimeout: 10 * time.Second,
+			IdleTimeout:       60 * time.Second,
+		}
+		servers = append(servers, relaySrv)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := relaySrv.Serve(relayLn); err != nil && err != http.ErrServerClosed {
+				log.Printf("[err] serve relay %s: %v", relayLn.Addr(), err)
+			}
+		}()
+	}
 
 	log.Printf("Media Relay (Go) started: admin=http://%s:%d/panel, relay=http+h2c://%s:%d/_p/<platform>/<app|tv>/<sub>/, activePorts=%d", bind, adminPort, bind, relayPort, len(servers))
 
