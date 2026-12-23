@@ -577,6 +577,19 @@ func replaceTopLevelJsonNumberField(s, key, newVal string) string {
 						j++
 					}
 					valStart := j
+					if j < len(s) && s[j] == '"' {
+						// 字符串形式的值，如 "preview":"300" —— 只替换引号内的内容
+						k2 := j + 1
+						for k2 < len(s) && s[k2] != '"' {
+							if s[k2] == '\\' && k2+1 < len(s) {
+								k2++
+							}
+							k2++
+						}
+						if k2 < len(s) {
+							return s[:valStart+1] + newVal + s[k2:]
+						}
+					}
 					for j < len(s) && ((s[j] >= '0' && s[j] <= '9') || s[j] == '-' || s[j] == '+' || s[j] == '.' || s[j] == 'e' || s[j] == 'E') {
 						j++
 					}
