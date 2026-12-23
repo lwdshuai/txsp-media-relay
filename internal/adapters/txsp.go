@@ -669,7 +669,17 @@ func scrubTxspPreviewMeta(s string) string {
 			return s
 		}
 	}
-	return replaceTopLevelJsonNumberField(s, "preview", "-8")
+	// 注意：不能把 preview 改成 -8。实测（Python 版注释）改成负值后播放器会认为
+	// 「整集都可播」或直接判「试看已结束」（打开就弹结束）。
+	// 正确做法是把 preview 抬到「整集时长」，让试看计时器不会触发，且与真实片长一致。
+	dur, _ := txspAsFloat64(vi0["td"])
+	if dur <= 0 {
+		dur = txspMeasureStreamDuration(vi0)
+	}
+	if dur <= previewVal+30 {
+		return s   // 拿不到更长的时长，别乱改
+	}
+	return replaceTopLevelJsonNumberField(s, "preview", strconv.Itoa(int(dur)))
 }
 
 // stripTxspJsonEmbeddedM3U8Ads 从 otype=ojson 等 JSON 响应的字符串字面量中提取内嵌 M3U8，
